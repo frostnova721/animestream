@@ -171,7 +171,7 @@ class BetterPlayerWrapper implements VideoController {
   }
 
   @override
-  void setQuality(QualityStream qs) async {
+  Future<void> setQuality(QualityStream qs) async {
     final track = _qsToAsmsTrack(qs);
     if (track == null) {
       return print("[ERROR] No matching track found for '${qs.resolution}', cannot set quality.");

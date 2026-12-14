@@ -150,7 +150,7 @@ class FvpWrapper implements VideoController {
   }
 
   @override
-  void setAudioTrack(AudioStream aud) async {
+  Future<void> setAudioTrack(AudioStream aud) async {
     print("Setting audio track: ${aud.language}");
     
     // final currentPos = _player.position ?? 0;
@@ -187,7 +187,7 @@ class FvpWrapper implements VideoController {
   }
 
   @override
-  void setQuality(QualityStream qs) async {
+  Future<void> setQuality(QualityStream qs) async {
     await initiateVideo(qs.url, offline: false);
   }
 

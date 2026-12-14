@@ -3,7 +3,6 @@ import 'package:animestream/core/anime/providers/animegg.dart';
 import 'package:animestream/core/anime/providers/animeonsen.dart';
 import 'package:animestream/core/anime/providers/animepahe.dart';
 import 'package:animestream/core/anime/providers/anizone.dart';
-import 'package:animestream/core/anime/providers/gojo.dart';
 import 'package:animestream/core/anime/providers/reanime.dart';
 import 'package:animestream/core/anime/providers/providerDetails.dart';
 import 'package:animestream/core/anime/providers/providerManager.dart';
@@ -38,35 +37,56 @@ class SourceManager {
           supportDownloads: !_undownloadableSources.contains(e.toLowerCase())))
       .toList();
 
-  /// Used till complete migration to remote providers is complete.
-  bool _useInbuiltProviders = true;
-
-  bool get useInbuiltProviders => _useInbuiltProviders;
-
-  set useInbuiltProviders(bool val) => _useInbuiltProviders = val;
-
   final List<ProviderDetails> _sources = [];
-
-  final ProviderPlugin _plugin = ProviderPlugin();
+  final _plugins = <String, Future<ProviderPlugin>>{};
+  final _manager = ProviderManager();
 
   List<ProviderDetails> get sources => _sources;
 
-  void addSource(ProviderDetails source) {
-    _sources.add(source);
+  void _unload(String identifier) {
+    _plugins.remove(identifier)?.then((plugin) => plugin.dispose(), onError: (Object _) {});
   }
 
-  void addSources(List<ProviderDetails> sources) {
-    _sources.addAll(sources);
+  Future<void> loadProviders() async {
+    final providers = await _manager.getSavedProviders();
+    for (final id in _plugins.keys.toList()) {
+      _unload(id);
+    }
+    _sources
+      ..clear()
+      ..addAll(inbuiltSources)
+      ..addAll(providers);
   }
 
-  void removeSource(String identifier) {
-    _sources.removeWhere((e) => e.identifier == identifier);
+  Future<void> installProvider(String identifier, String source, {ProviderDetails? listing}) async {
+    ProviderManager.validateIdentifier(identifier);
+    if (listing != null && listing.identifier != identifier) {
+      throw const FormatException('Provider ID does not match its catalog entry.');
+    }
+    final plugin = await ProviderPlugin.load(source);
+    final details = listing?.copyWith(code: source) ?? ProviderDetails(
+      name: plugin.providerName,
+      identifier: identifier,
+      version: 'local',
+      code: source,
+      supportDownloads: true,
+    );
+    try {
+      await _manager.saveProvider(details);
+    } catch (_) {
+      plugin.dispose();
+      rethrow;
+    }
+    _unload(identifier);
+    _plugins[identifier] = Future.value(plugin);
+    _sources.removeWhere((item) => item.identifier == identifier);
+    _sources.add(details);
   }
 
-  Future<void> loadProviders({bool clearBeforeLoading = true}) async {
-    final providers = await ProviderManager().getSavedProviders();
-    if (clearBeforeLoading) _sources.clear();
-    _sources.addAll(providers);
+  Future<void> uninstallProvider(ProviderDetails provider) async {
+    await _manager.removeProvider(provider);
+    _unload(provider.identifier);
+    _sources.removeWhere((item) => item.identifier == provider.identifier);
   }
 
   Future<List<Map<String, String?>>> searchInSource(String source, String query) async {
@@ -93,16 +113,22 @@ class SourceManager {
   }
 
   Future<AnimeProvider> _getProvider(String identifier) async {
-    final AnimeProvider? provider = _useInbuiltProviders ? getClass(identifier) : await _plugin.getProvider(identifier);
-    if (provider == null) throw Exception("$identifier Provider doesnt exist!");
-    return provider;
+    if (identifier.endsWith('_inbuilt')) return getClass(identifier);
+    final source = _sources.where((item) => item.identifier == identifier).firstOrNull?.code;
+    if (source == null) return getClass(identifier);
+    final pending = _plugins.putIfAbsent(identifier, () => ProviderPlugin.load(source));
+    try {
+      return await pending;
+    } catch (_) {
+      if (identical(_plugins[identifier], pending)) _plugins.remove(identifier);
+      rethrow;
+    }
   }
 }
 
 final Map<String, AnimeProvider> sources = {
   "animepahe": AnimePahe(),
   "animeonsen": AnimeOnsen(),
-  "gojo": Gojo(),
   "anizone": AniZone(),
   "animegg": Animegg(),
   "anikoto": Anikoto(),

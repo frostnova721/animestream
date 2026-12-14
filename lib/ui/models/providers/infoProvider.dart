@@ -107,8 +107,6 @@ class InfoProvider extends ChangeNotifier {
       aspProvider = val.identifier;
       saveAnimeSpecificPreference(id.toString(), AnimeSpecificPreference(preferredProvider: val.identifier));
     }
-    // we just using this condition for validation (too lazy to add a field for it)
-    sourceManager.useInbuiltProviders = selectedSource.version == "0.0.0.0";
     notifyListeners();
   }
 

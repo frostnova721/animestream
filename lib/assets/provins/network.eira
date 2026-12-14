@@ -1,0 +1,13 @@
+// Every spell declared here will be provided by the host runtime
+
+forge sign Response {
+    statusCode: Num,
+    body: Text,
+    headers: Vault<Text, Text>
+}
+
+forge ethereal spell get(url: Text, headers: Vault<Text, Text>):: Promise<Response>;
+forge ethereal spell post(url: Text, headers: Vault<Text, Text>, body: Text):: Promise<Response>;
+
+forge ethereal spell encodeQuery(value: Text):: Text;
+forge ethereal spell resolveUrl(base: Text, value: Text):: Text;

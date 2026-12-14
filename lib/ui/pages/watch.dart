@@ -91,7 +91,7 @@ class _WatchState extends State<Watch> with WidgetsBindingObserver, RouteAware {
 
     final dataProvider = context.read<PlayerDataProvider>();
 
-    Logs.player.log("Initializing stream ${dataProvider.state.currentStream}");
+    Logs.player.log('[Startup] Initializing ${controller.runtimeType} for ${dataProvider.state.currentStream.server}');
 
     dataProvider.initSubsettings();
 
@@ -102,7 +102,8 @@ class _WatchState extends State<Watch> with WidgetsBindingObserver, RouteAware {
       startFromPercent: dataProvider.lastWatchDuration?.toDouble(),
     );
 
-    if (mounted) context.read<PlayerProvider>().toggleSubs(action: dataProvider.state.currentStream.subtitle != null);
+    if (!mounted) return;
+    context.read<PlayerProvider>().toggleSubs(action: dataProvider.state.currentStream.subtitle != null);
 
     // Placed here for safety. placing it above might cause issues with custom controls functions
     setState(() {
@@ -136,7 +137,7 @@ class _WatchState extends State<Watch> with WidgetsBindingObserver, RouteAware {
   }
 
   void _listener() {
-    if (!mounted) return;
+    if (!mounted || controller.isInitialized != true) return;
 
     final playerProvider = context.read<PlayerProvider>();
     final dataProvider = context.read<PlayerDataProvider>();
@@ -179,7 +180,7 @@ class _WatchState extends State<Watch> with WidgetsBindingObserver, RouteAware {
 
     //play the loaded episode if equal to duration
     if (!finalEpReached &&
-        controller.duration != null &&
+        (controller.duration ?? 0) > 0 &&
         (controller.position ?? 0) / 1000 == (controller.duration ?? 0) / 1000) {
       if (controller.isPlaying ?? false) {
         controller.pause();
@@ -302,6 +303,7 @@ class _WatchState extends State<Watch> with WidgetsBindingObserver, RouteAware {
 
   @override
   Widget build(BuildContext context) {
+    final openError = context.select<PlayerProvider, String?>((p) => p.openError);
     final controlsVisible = context.select<PlayerProvider, bool>((p) => p.state.controlsVisible);
     final showSubs = context.select<PlayerProvider, bool>((p) => p.state.showSubs);
     final controlsLocked = context.select<PlayerDataProvider, bool>((p) => p.state.controlsLocked);
@@ -402,6 +404,8 @@ class _WatchState extends State<Watch> with WidgetsBindingObserver, RouteAware {
               child: Stack(
                 children: [
                   _playerWidget,
+                  if (openError != null)
+                    Center(child: Text(openError, style: const TextStyle(color: Colors.white))),
                   if (showSubs && currentStream.subtitle != null)
                     SubViewer(
                       controller: controller,

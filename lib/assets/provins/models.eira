@@ -1,0 +1,29 @@
+forge sign SearchResult {
+    name: Text,
+    alias: Text,
+    imageUrl: Maybe<Text>
+}
+
+forge sign Episode {
+    episodeLink: Text,
+    episodeNumber: Num,
+    episodeTitle: Maybe<Text>,
+    thumbnail: Maybe<Text>,
+    hasDub: Truth,
+    isFiller: Truth,
+    metadata: Maybe<Text>
+}
+
+forge sign VideoStream {
+    quality: Text,
+    url: Text,
+    server: Text,
+    backup: Truth,
+    dub: Truth,
+    subtitle: Maybe<Text>,
+    subtitleFormat: Maybe<Text>,
+    customHeaders: Vault<Text, Text>
+}
+
+// Send newly discovered streams immediately. Return only the remaining streams.
+forge ethereal spell emitStreams(streams: Deck<VideoStream>):: Empty;

@@ -12,6 +12,7 @@ import 'package:collection/collection.dart';
 
 import 'package:animestream/core/commons/enums.dart';
 import 'package:animestream/ui/models/playerControllers/videoController.dart';
+import 'package:animestream/ui/models/playerControllers/fvp.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -77,6 +78,10 @@ class PlayerProvider extends ChangeNotifier {
     if ((currentUserSettings?.enableSuperSpeeds ?? false) && !Platform.isWindows) ...[4, 5, 8, 10],
   ];
 
+  int _request = 0;
+  String? _openError;
+  String? get openError => _openError;
+
   /// Play a media
   Future<void> playVideo({
     required VideoStream stream,
@@ -86,10 +91,42 @@ class PlayerProvider extends ChangeNotifier {
     int? episodeIndex,
     double? startFromPercent,
   }) async {
+    final request = ++_request;
+    _openError = null;
+    notifyListeners();
+    try {
+      await _startPlayback(
+        request: request,
+        stream: stream,
+        dataProvider: dataProvider,
+        offline: offline,
+        preserveProgress: preserveProgress,
+        episodeIndex: episodeIndex,
+        startFromPercent: startFromPercent,
+      );
+    } catch (error) {
+      if (_disposed || request != _request) return;
+      Logs.player.log('Playback failed (${error.runtimeType})');
+      _openError = offline ? 'Unable to open this file.' : 'Unable to play this video. Try another source.';
+      notifyListeners();
+    }
+  }
+
+  Future<void> _startPlayback({
+    required int request,
+    required VideoStream stream,
+    required PlayerDataProvider dataProvider,
+    required bool offline,
+    required bool preserveProgress,
+    int? episodeIndex,
+    double? startFromPercent,
+  }) async {
+    bool stale() => _disposed || request != _request;
     int? seekTime;
     if (preserveProgress) {
       seekTime = _controller.position ?? 0;
       await _controller.pause();
+      if (stale()) return;
     }
 
     final targetEpIndex = episodeIndex ?? dataProvider.state.currentEpIndex;
@@ -98,59 +135,73 @@ class PlayerProvider extends ChangeNotifier {
       dataProvider.state.copyWith(
         currentEpIndex: targetEpIndex,
         currentStream: stream,
+        qualities: const [],
+        audioTracks: const [],
+        currentQuality: QualityStream.paceholder(),
         preloadStarted: false,
         preloadedSources: [],
         sliderValue: seekTime != null ? seekTime : 0,
       ),
     );
 
-    // quality extraction
-    if (!offline) {
-      await dataProvider.extractCurrentStreamQualities();
-    } else {
+    final startup = Stopwatch()..start();
+    Future<void> preparePlayer() async {
+      await _controller.initiateVideo(stream.url, headers: stream.customHeaders, offline: offline);
+      Logs.player.log('[Startup] Player initialized at ${startup.elapsedMilliseconds}ms');
+    }
+
+    if (offline) {
       dataProvider.update(
         dataProvider.state.copyWith(
           qualities: [QualityStream(url: stream.url, resolution: "default", quality: stream.quality)],
         ),
       );
+      await preparePlayer();
+    } else if (_controller is FvpWrapper) {
+      // FVP can prepare the master URL while we parse the quality menu.
+      await Future.wait([
+        preparePlayer(),
+        dataProvider.extractCurrentStreamQualities().then((_) {
+          Logs.player.log('[Startup] Qualities ready at ${startup.elapsedMilliseconds}ms');
+        }),
+      ]);
+    } else {
+      await dataProvider.extractCurrentStreamQualities();
+      await preparePlayer();
     }
 
+    if (stale()) return;
     final q = dataProvider.getPreferredQualityStreamFromQualities();
+    await _controller.setQuality(q);
+    if (stale()) return;
     dataProvider.updateCurrentQuality(q);
-
-    await _controller.initiateVideo(stream.url, headers: stream.customHeaders, offline: offline);
 
     final totalMs = _controller.duration ?? 0;
     if (startFromPercent != null && totalMs > 0) {
       seekTime = (startFromPercent.clamp(0, 100) / 100 * totalMs).toInt();
     }
 
-    if (seekTime != null) await _controller.seekTo(Duration(milliseconds: seekTime));
-
-    controller.setQuality(dataProvider.state.currentQuality);
-
     // get aniskip timestamps
     if (!offline) dataProvider.getSkipTimesForCurrentEpisode(videoDuration: (controller.duration ?? 0).toDouble());
 
     final audioTracks = await _controller.getAudioTracks();
+    if (stale()) return;
+    dataProvider.updateAudioTracks(audioTracks);
     if (audioTracks.isNotEmpty) {
-      dataProvider.updateAudioTracks(audioTracks);
-
       // apply dub if possible
-      if (stream.dub || dataProvider.preferDubs) {
-        final dubTrack = audioTracks.firstWhereOrNull((t) => t.isEnglish);
-        if (dubTrack != null) {
-          dataProvider.updateCurrentAudioTrack(dubTrack);
-          _controller.setAudioTrack(dubTrack);
-          return;
-        }
-      }
-
-      // otherwise fallback to a prev used or first audio track
+      final dubTrack = stream.dub || dataProvider.preferDubs ? audioTracks.firstWhereOrNull((t) => t.isEnglish) : null;
       final prevAudioTrack = dataProvider.state.currentAudioTrack;
       final preferred = audioTracks.firstWhereOrNull((it) => it.language == prevAudioTrack.language);
-      dataProvider.updateCurrentAudioTrack(preferred ?? audioTracks.first);
-      _controller.setAudioTrack(preferred ?? audioTracks.first);
+      final selected = dubTrack ?? preferred ?? audioTracks.first;
+      if (audioTracks.length > 1 || Platform.isAndroid) await _controller.setAudioTrack(selected);
+      if (stale()) return;
+      dataProvider.updateCurrentAudioTrack(selected);
+    }
+    if (seekTime != null && seekTime > 0) await _controller.seekTo(Duration(milliseconds: seekTime));
+    if (stale()) return;
+    if (_controller is FvpWrapper) {
+      Logs.player.log('[Startup] Play at ${startup.elapsedMilliseconds}ms, resume=${seekTime ?? 0}ms');
+      await _controller.play();
     }
   }
 
@@ -317,9 +368,7 @@ class PlayerProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> setQuality(QualityStream qs) async {
-    _controller.setQuality(qs);
-  }
+  Future<void> setQuality(QualityStream qs) => _controller.setQuality(qs);
 
   /// Plays an episode from preloaded episode from the data provider
   void playPreloadedEpisode(PlayerDataProvider dataProvider) async {

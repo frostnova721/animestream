@@ -69,12 +69,7 @@ void main(List<String> args) async {
 
     NotificationService().init();
 
-    /// Load sources. we adding inbuilt sources till migrated
-    final sm = SourceManager.instance;
-
-    sm
-      ..addSources(sm.inbuiltSources)
-      ..loadProviders(clearBeforeLoading: false);
+    await SourceManager.instance.loadProviders();
 
     HttpOverrides.global = _HttpOverrides();
 

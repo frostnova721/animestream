@@ -81,7 +81,7 @@ abstract class VideoController {
 
   Future<List<AudioStream>> getAudioTracks();
 
-  void setAudioTrack(AudioStream aud);
+  Future<void> setAudioTrack(AudioStream aud);
 
-  void setQuality(QualityStream qs);
+  Future<void> setQuality(QualityStream qs);
 }

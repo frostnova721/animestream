@@ -451,9 +451,16 @@ class _DesktopControlsState extends State<DesktopControls> {
                                 child: GestureDetector(
                                   behavior: HitTestBehavior.translucent,
                                   onTap: () async {
-                                    dataProvider.updateCurrentQuality(dataProvider.state.qualities[index]);
-                                    provider.setQuality(dataProvider.state.qualities[index]);
-                                    setState(() {});
+                                    final quality = dataProvider.state.qualities[index];
+                                    try {
+                                      await provider.setQuality(quality);
+                                    } catch (_) {
+                                      if (context.mounted) floatingSnackBar('Unable to switch video quality.');
+                                      return;
+                                    }
+                                    if (!dataProvider.state.qualities.contains(quality)) return;
+                                    dataProvider.updateCurrentQuality(quality);
+                                    if (context.mounted) setState(() {});
                                   },
                                   child: Container(
                                     color:
@@ -483,11 +490,17 @@ class _DesktopControlsState extends State<DesktopControls> {
                             itemBuilder: (context, index) {
                               final audTrack = dataProvider.state.audioTracks[index];
                               return GestureDetector(
-                                onTap: () {
-                                  provider.controller.setAudioTrack(audTrack);
+                                onTap: () async {
+                                  try {
+                                    await provider.controller.setAudioTrack(audTrack);
+                                  } catch (_) {
+                                    if (context.mounted) floatingSnackBar('Unable to switch audio track.');
+                                    return;
+                                  }
+                                  if (!dataProvider.state.audioTracks.contains(audTrack)) return;
                                   Logs.player.log("Change audio track to ${audTrack.language}");
                                   dataProvider.updateCurrentAudioTrack(audTrack);
-                                  setState(() {});
+                                  if (context.mounted) setState(() {});
                                 },
                                 child: Container(
                                   color: dataProvider.state.audioTracks[index].url ==

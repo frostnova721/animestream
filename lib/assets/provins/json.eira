@@ -1,0 +1,8 @@
+// Extract a JSON.parse string from an HTML attribute without executing JavaScript.
+// Pass an empty field to read the first call.
+forge ethereal spell embeddedJson(attribute: Text, field: Text):: Maybe<Text>;
+
+// Scalar fields become text. Nested objects and arrays remain JSON strings.
+forge ethereal spell jsonRows(source: Text):: Deck<Vault<Text, Text>>;
+forge ethereal spell jsonObject(source: Text):: Vault<Text, Text>;
+forge ethereal spell jsonField(source: Text, key: Text):: Maybe<Text>;

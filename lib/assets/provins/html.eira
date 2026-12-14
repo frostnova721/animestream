@@ -1,0 +1,22 @@
+// Every spell declared here will be provided by the host runtime
+
+forge ethereal spell htmlParse(markup: Text):: Num;
+forge ethereal spell htmlRelease(document: Num):: Empty;
+
+forge ethereal spell htmlQuery(root: Num, selector: Text):: Maybe<Num>;
+forge ethereal spell htmlQueryAll(root: Num, selector: Text):: Deck<Num>;
+forge ethereal spell htmlBody(document: Num):: Maybe<Num>;
+forge ethereal spell htmlHead(document: Num):: Maybe<Num>;
+forge ethereal spell htmlDocumentElement(document: Num):: Maybe<Num>;
+forge ethereal spell htmlParent(node: Num):: Maybe<Num>;
+forge ethereal spell htmlPreviousSibling(node: Num):: Maybe<Num>;
+forge ethereal spell htmlNextSibling(node: Num):: Maybe<Num>;
+forge ethereal spell htmlChildren(node: Num):: Deck<Num>;
+
+forge ethereal spell htmlText(node: Num):: Text;
+forge ethereal spell htmlOuterHtml(node: Num):: Text;
+forge ethereal spell htmlInnerHtml(node: Num):: Text;
+forge ethereal spell htmlLocalName(node: Num):: Maybe<Text>;
+forge ethereal spell htmlClassName(node: Num):: Text;
+forge ethereal spell htmlNamespaceUri(node: Num):: Maybe<Text>;
+forge ethereal spell htmlAttributes(node: Num):: Vault<Text, Text>;

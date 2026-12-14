@@ -27,6 +27,7 @@ class SettingsModel {
 
   /// Preferred source provider for playback [defaults to most stable provider available]
   final String? preferredProvider;
+  final String? providerRepository;
 
   /// App's dark mode state [defaults to true]
   final bool? darkMode;
@@ -95,6 +96,7 @@ class SettingsModel {
     this.navbarTranslucency,
     this.fasterDownloads,
     this.preferredProvider,
+    this.providerRepository,
     this.darkMode,
     this.materialTheme,
     this.isDev,
@@ -127,6 +129,7 @@ class SettingsModel {
       navbarTranslucency: map['navbarTranslucency'] ?? 1.0,
       fasterDownloads: map['fasterDownloads'] ?? false,
       preferredProvider: map['preferredProvider'] ?? null,
+      providerRepository: map['providerRepository'] as String?,
       darkMode: map['darkMode'] ?? true,
       materialTheme: map['materialTheme'] ?? false,
       isDev: map['isDev'] ?? false,
@@ -160,6 +163,7 @@ class SettingsModel {
       'navbarTranslucency': navbarTranslucency,
       'fasterDownloads': fasterDownloads,
       'preferredProvider': preferredProvider,
+      'providerRepository': providerRepository,
       'darkMode': darkMode,
       'materialTheme': materialTheme,
       'isDev': isDev,

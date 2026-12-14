@@ -4,7 +4,6 @@ import 'package:animestream/core/app/runtimeDatas.dart';
 import 'package:animestream/core/commons/hlsParser/audioStream.dart';
 import 'package:animestream/core/commons/hlsParser/hlsParser.dart';
 import 'package:animestream/core/commons/hlsParser/qualityStream.dart';
-import 'package:animestream/core/commons/utils.dart';
 import 'package:animestream/core/data/preferences.dart';
 import 'package:animestream/core/database/aniskip/aniskip.dart';
 import 'package:animestream/core/database/database.dart';
@@ -105,12 +104,6 @@ class PlayerDataProvider extends ChangeNotifier {
       return;
     }
 
-    String? mime;
-    if (!url.contains(RegExp(r'\.(mkv|mp4|mov|webm|dash|mpd|m3u|m3u8)', caseSensitive: false))) {
-      //get mime if none is mentioned
-      mime = await getMediaMimeType(url, headers);
-      print(mime);
-    }
     try {
       final master = await HlsParser.parseMasterPlaylist(url, customHeader: headers);
       _state = _state.copyWith(qualities: master.qualityStreams);

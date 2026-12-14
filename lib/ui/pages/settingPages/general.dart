@@ -142,8 +142,9 @@ class _GeneralSettingState extends State<GeneralSetting> {
                       suffixIcon: Icon(Icons.arrow_drop_down),
                     ),
                     ClickableItem(
-                      onTap: () {
-                        Navigator.of(context).push(MaterialPageRoute(builder: (context) => PluginPage()));
+                      onTap: () async {
+                        await Navigator.of(context).push(MaterialPageRoute(builder: (context) => const PluginPage()));
+                        if (mounted) setState(() {});
                       },
                       label: "Manage Providers",
                       description: "Add or remove providers",

@@ -1,18 +1,22 @@
 import 'dart:io';
 
 import 'package:animestream/core/app/logging.dart';
+import 'package:animestream/core/app/values.dart';
 import 'package:animestream/core/commons/hlsParser/audioStream.dart';
 import 'package:animestream/core/commons/hlsParser/qualityStream.dart';
 import 'package:animestream/ui/models/playerControllers/videoController.dart';
 import 'package:fvp/fvp.dart';
 import 'package:video_player/video_player.dart';
 import 'package:flutter/material.dart';
-import 'package:collection/collection.dart';
 
 class FvpWrapper implements VideoController {
-  VideoPlayerController controller = VideoPlayerController.networkUrl(Uri.parse(""));
+  // Watch caches its Player widget, but each source gets a new controller.
+  final _source = ValueNotifier<VideoPlayerController>(VideoPlayerController.networkUrl(Uri.parse("")));
+  VideoPlayerController get controller => _source.value;
+  set controller(VideoPlayerController value) => _source.value = value;
 
   bool controllerInitialized = false;
+  bool _starting = false;
 
   final List<VoidCallback> listeners = [];
 
@@ -24,7 +28,9 @@ class FvpWrapper implements VideoController {
 
   @override
   void dispose() async {
-    await controller.dispose();
+    final current = controller;
+    _source.dispose();
+    await current.dispose();
   }
 
   @override
@@ -32,29 +38,37 @@ class FvpWrapper implements VideoController {
 
   @override
   Widget getWidget() {
-    return AspectRatio(aspectRatio: 16 / 9, child: VideoPlayer(controller));
+    return AspectRatio(
+      aspectRatio: 16 / 9,
+      child: ValueListenableBuilder<VideoPlayerController>(
+        valueListenable: _source,
+        builder: (_, current, _) => VideoPlayer(current, key: ObjectKey(current)),
+      ),
+    );
   }
 
   @override
   Future<void> initiateVideo(String url, {Map<String, String>? headers = null, bool offline = false}) async {
     final vol = controllerInitialized ? controller.value.volume : 0.8;
 
-    // kill the last controller
-    if (controllerInitialized) {
-      await controller.dispose();
-      controllerInitialized = false;
-    }
+    await controller.dispose();
+    controllerInitialized = false;
 
     controller = offline
         ? VideoPlayerController.file(File(url))
         : VideoPlayerController.networkUrl(
             Uri.parse(url),
-            httpHeaders: headers ?? {},
+            httpHeaders: {
+              'User-Agent': AppValues.defaultClientUserAgent,
+              ...(headers ?? const {})
+              },
           );
 
     controllerInitialized = true;
 
     await controller.initialize();
+    _starting = true;
+    if (!offline) controller.setBufferRange(min: 350, max: 4000);
     try {
       // disable the native default subtitles rendering
       controller.setSubtitleTracks([]);
@@ -64,7 +78,7 @@ class FvpWrapper implements VideoController {
       controller.addListener(listeners[i]);
     }
     await controller.setVolume(vol);
-    await controller.play();
+    // PlayerProvider applies the resume position and tracks before calling play.
   }
 
   @override
@@ -83,7 +97,21 @@ class FvpWrapper implements VideoController {
 
   @override
   Future<void> play() {
-    return controller.play();
+    final current = controller;
+    if (_starting) {
+      _starting = false;
+      final timer = Stopwatch()..start();
+      final start = current.value.position;
+      void onProgress() {
+        final value = current.value;
+        if (!value.hasError && (value.position <= start || value.isBuffering)) return;
+        current.removeListener(onProgress);
+        Logs.player.log('[Startup] ${value.hasError ? "Error" : "Position advanced"} '
+            '${timer.elapsedMilliseconds}ms after play, position=${value.position.inMilliseconds}ms');
+      }
+      current.addListener(onProgress);
+    }
+    return current.play();
   }
 
   @override
@@ -112,7 +140,9 @@ class FvpWrapper implements VideoController {
       final mediaInfo = controller.getMediaInfo();
       final audioTracks = mediaInfo?.audio;
       if (audioTracks == null || audioTracks.isEmpty) return [];
-      return audioTracks.map((info) {
+      // MDK selects tracks by position within each media type.
+      return audioTracks.indexed.map((entry) {
+        final (slot, info) = entry;
         final lang = info.metadata['language'] ?? info.metadata['LANGUAGE'] ?? 'und';
         final title = info.metadata['title'] ??
             info.metadata['TITLE'] ??
@@ -120,7 +150,7 @@ class FvpWrapper implements VideoController {
             info.metadata['COMMENT'] ??
             "Track ${info.index}";
         return AudioStream(
-          groupId: info.index.toString(),
+          groupId: slot.toString(),
           name: title,
           url: "${controller.dataSource}#track_${info.index}",
           language: lang,
@@ -133,10 +163,13 @@ class FvpWrapper implements VideoController {
   }
 
   @override
-  void setAudioTrack(AudioStream aud) async {
+  Future<void> setAudioTrack(AudioStream aud) async {
     final idx = int.tryParse(aud.groupId);
-    if (idx != null) {
+    final count = controller.getMediaInfo()?.audio?.length ?? 0;
+    if (count == 1) return;
+    if (idx != null && idx >= 0 && idx < count) {
       controller.setAudioTracks([idx]);
+      Logs.player.log('[FVP] Requested audio slot=$idx language=${aud.language}');
     } else {
       Logs.player
           .log("Failed to set audio track in FvpWrapper: No index found for track '${aud.name}' (${aud.language})");
@@ -154,30 +187,40 @@ class FvpWrapper implements VideoController {
   }
 
   @override
-  void setQuality(QualityStream qs) async {
+  Future<void> setQuality(QualityStream qs) async {
     final resolutionSplit = qs.resolution.split('x');
     final qualityHeight = resolutionSplit.length > 1 ? int.tryParse(resolutionSplit[1]) : null;
 
-    if(qualityHeight == null) {
+    if (qualityHeight == null) {
       Logs.player.log("Failed to set quality in FvpWrapper: Invalid resolution '${qs.resolution}'");
       return;
     }
 
-    final videoTracks = await controller.getMediaInfo();
-    final videoTrack = videoTracks?.video?.firstWhereOrNull((t) => t.codec.height == qualityHeight);
+    final media = controller.getMediaInfo();
+    final videos = media?.video;
+    final slot = videos?.indexWhere((t) => t.codec.height == qualityHeight) ?? -1;
+    // Compare program membership with stream indices without logging signed URLs or headers.
+    Logs.player.log([
+      '[FVP] Requested ${qs.resolution} bandwidth=${qs.bandwidth} audioGroup=${qs.audioGroup}',
+      'Programs=${media?.programs?.length ?? 0} video=${media?.video?.length ?? 0} audio=${media?.audio?.length ?? 0}',
+      for (final (slot, program) in media?.programs?.indexed ?? const <Never>[])
+        'Program[$slot] id=${program.id} streams=${program.stream} bitrate=${program.metadata["variant_bitrate"]}',
+      for (final (slot, video) in media?.video?.indexed ?? const <Never>[])
+        'Video[$slot] index=${video.index} ${video.codec.width}x${video.codec.height} bitrate=${video.codec.bitRate}',
+      for (final (slot, audio) in media?.audio?.indexed ?? const <Never>[])
+        'Audio[$slot] index=${audio.index} language=${audio.metadata["language"] ?? audio.metadata["LANGUAGE"]}',
+      'Previous requests video=${controller.getActiveVideoTracks()} audio=${controller.getActiveAudioTracks()}',
+    ].join('\n'));
 
-    print("Quality Required: $qualityHeight, Video Track found: ${videoTrack?.codec.height}");
-
-    if (videoTrack == null) {
+    if (slot < 0) {
       Logs.player
           .log("Failed to set quality in FvpWrapper: No video track found for resolution '${qs.resolution}'");
       return;
     }
 
-    await controller.pause();
-    controller.setVideoTracks([videoTrack.index]);
-    print(controller.getActiveVideoTracks());
-    await controller.play();
+    if (videos?.length == 1) return;
+    controller.setVideoTracks([slot]);
+    Logs.player.log('[FVP] Requested video slot=$slot');
   }
 
   @override

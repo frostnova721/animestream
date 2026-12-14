@@ -9,7 +9,6 @@ import 'package:animestream/core/anime/providers/providerManager.dart';
 import 'package:animestream/ui/models/widgets/loader.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 class PluginPage extends StatefulWidget {
@@ -30,7 +29,6 @@ class _PluginPageState extends State<PluginPage> {
   @override
   void initState() {
     super.initState();
-    if (kReleaseMode) return;
     final saved = currentUserSettings?.providerRepository;
     _repository =
         widget.repository ??
@@ -99,7 +97,7 @@ class _PluginPageState extends State<PluginPage> {
               ),
               const SizedBox(height: 12),
               const Text(
-                'Only install providers you trust. Their scripts run in AnimeStream and can make network requests.',
+                'Only install providers you trust. Their scripts run in animestream and can make network requests.',
               ),
             ],
           ),
@@ -182,7 +180,7 @@ class _PluginPageState extends State<PluginPage> {
       'Install',
       item.name,
       message:
-          'AnimeStream will run code from this URL.\n\n${repository.providerUrl(item.identifier)}',
+          'animestream will run code from this URL.\n\n${repository.providerUrl(item.identifier)}',
     ))
       return;
     final source = await repository.fetchProviderCode(item.identifier);

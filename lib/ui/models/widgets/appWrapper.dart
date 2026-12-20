@@ -5,7 +5,6 @@ import 'package:animestream/ui/models/providers/appProvider.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/svg.dart';
 import 'package:provider/provider.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -57,20 +56,19 @@ class AppWrapper extends StatelessWidget {
                       children: [
                         WindowButton(
                           onClick: () => windowManager.minimize(),
-                          icon: "lib/assets/images/fluent_min.svg",
-                          // hoverColor: ,
+                          icon: WindowIcon.minimize,
                         ),
                         WindowButton(
                           onClick: () async {
                             await windowManager.isMaximized() ? windowManager.unmaximize() : windowManager.maximize();
                           },
-                          icon: "lib/assets/images/fluent_max.svg",
+                          icon: WindowIcon.maximize,
                         ),
                         WindowButton(
                           onClick: () => windowManager.close(),
-                          hoverColor: const Color.fromARGB(255, 230, 37, 23),
+                          hoverColor: const Color(0xffE81123),
                           iconColorOnHover: Colors.white,
-                          icon: "lib/assets/images/fluent_close.svg",
+                          icon: WindowIcon.close,
                         ),
                       ],
                     ),
@@ -100,9 +98,46 @@ class AppWrapper extends StatelessWidget {
   }
 }
 
+enum WindowIcon { minimize, maximize, close }
+
+class _WindowIconPainter extends CustomPainter {
+  final WindowIcon icon;
+  final Color color;
+
+  const _WindowIconPainter(this.icon, this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final stroke = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = icon == WindowIcon.maximize ? 1.25 : 1
+      ..strokeCap = StrokeCap.round;
+
+    canvas.save();
+    canvas.scale(size.width / 16, size.height / 16);
+    switch (icon) {
+      case WindowIcon.minimize:
+        canvas.drawLine(const Offset(3.5, 8), const Offset(12.5, 8), stroke);
+      case WindowIcon.maximize:
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(const Rect.fromLTWH(3.5, 3.5, 9, 9), const Radius.circular(1.25)),
+          stroke,
+        );
+      case WindowIcon.close:
+        canvas.drawLine(const Offset(3, 3), const Offset(13, 13), stroke);
+        canvas.drawLine(const Offset(13, 3), const Offset(3, 13), stroke);
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_WindowIconPainter oldDelegate) => icon != oldDelegate.icon || color != oldDelegate.color;
+}
+
 class WindowButton extends StatefulWidget {
   final void Function() onClick;
-  final String icon;
+  final WindowIcon icon;
   final Color hoverColor;
   final Color? iconColorOnHover;
   final double? size;
@@ -141,13 +176,12 @@ class _WindowButtonState extends State<WindowButton> {
           height: 33,
           alignment: Alignment.center,
           color: hovered ? widget.hoverColor : Colors.transparent,
-          child: SvgPicture.asset(
-            widget.icon,
-            fit: BoxFit.none,
-            // size: widget.size ?? 16,
-            colorFilter: ColorFilter.mode(
-                hovered ? (widget.iconColorOnHover ?? appTheme.textMainColor) : appTheme.textMainColor,
-                BlendMode.srcIn),
+          child: CustomPaint(
+            size: Size.square(widget.size ?? 16),
+            painter: _WindowIconPainter(
+              widget.icon,
+              hovered ? (widget.iconColorOnHover ?? appTheme.textMainColor) : appTheme.textMainColor,
+            ),
           ),
         ),
       ),

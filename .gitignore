@@ -52,3 +52,5 @@ localChangelog.md
 
 # FVM Version Cache
 .fvm/
+
+pubspec_overrides.yaml

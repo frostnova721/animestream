@@ -13,6 +13,7 @@ import 'package:collection/collection.dart';
 import 'package:animestream/core/commons/enums.dart';
 import 'package:animestream/ui/models/playerControllers/videoController.dart';
 import 'package:animestream/ui/models/playerControllers/fvp.dart';
+import 'package:animestream/ui/models/playerControllers/betterPlayer.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -157,6 +158,12 @@ class PlayerProvider extends ChangeNotifier {
         ),
       );
       await preparePlayer();
+    } else if (_controller is BetterPlayerWrapper) {
+      await preparePlayer();
+      if (stale()) return;
+      final qualities = await _controller.getQualities(stream.url, stream.quality);
+      if (stale()) return;
+      dataProvider.update(dataProvider.state.copyWith(qualities: qualities));
     } else if (_controller is FvpWrapper) {
       // FVP can prepare the master URL while we parse the quality menu.
       await Future.wait([

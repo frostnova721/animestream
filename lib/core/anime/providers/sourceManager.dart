@@ -63,6 +63,8 @@ class SourceManager {
     if (listing != null && listing.identifier != identifier) {
       throw const FormatException('Provider ID does not match its catalog entry.');
     }
+    final issue = listing?.compatibilityIssue;
+    if (issue != null) throw FormatException(issue);
     final plugin = await ProviderPlugin.load(source);
     final details = listing?.copyWith(code: source) ?? ProviderDetails(
       name: plugin.providerName,

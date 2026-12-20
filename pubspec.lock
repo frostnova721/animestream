@@ -92,11 +92,9 @@ packages:
   better_player:
     dependency: "direct main"
     description:
-      path: "."
-      ref: HEAD
-      resolved-ref: "73db98a7849ea582643e1870d59ac7d79fb743cd"
-      url: "https://github.com/frostnova721/betterplayer.git"
-    source: git
+      path: "../../betterplayer"
+      relative: true
+    source: path
     version: "1.0.0"
   boolean_selector:
     dependency: transitive
@@ -219,14 +217,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.0.2"
-  cupertino_icons:
-    dependency: transitive
-    description:
-      name: cupertino_icons
-      sha256: "41e005c33bd814be4d3096aff55b1908d419fde52ca656c8c47719ec745873cd"
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.0.9"
   cupertino_ui:
     dependency: transitive
     description:
@@ -289,7 +279,7 @@ packages:
     description:
       path: "."
       ref: HEAD
-      resolved-ref: c6f0f314f81f84f517d65d57f6d97c7d319db3d3
+      resolved-ref: "65918f98aa1124183fcc116971f3f0a29192e3e9"
       url: "https://github.com/frostnova721/eira_dart.git"
     source: git
     version: "0.1.0"
@@ -513,14 +503,6 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
-  flutter_widget_from_html_core:
-    dependency: transitive
-    description:
-      name: flutter_widget_from_html_core
-      sha256: "7ff010b116f6abc16429923e616fbc727f3f65ef4cee12ffdb280aeecbc21e7f"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.17.2"
   fvp:
     dependency: "direct main"
     description:

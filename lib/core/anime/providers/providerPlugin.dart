@@ -5,6 +5,7 @@ import 'package:eira_dart/eira_dart.dart';
 import 'package:flutter/services.dart';
 
 import 'models.dart';
+import 'provinsSdk.dart';
 import 'registers/html.dart';
 import 'registers/http.dart';
 import 'registers/json.dart';
@@ -30,7 +31,7 @@ class ProviderPlugin implements AnimeProvider {
   static final _modules = _loadModules();
 
   static Future<Map<String, String>> _loadModules() async => {
-    for (final name in ['network', 'html', 'json', 'models'])
+    for (final name in provinsModules)
       'provins.$name': await rootBundle.loadString(
         'lib/assets/provins/$name.eira',
       ),

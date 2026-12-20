@@ -77,15 +77,18 @@ class BottomControls extends StatelessWidget {
                                         padding: EdgeInsets.only(left: 25, right: 25),
                                         child: ElevatedButton(
                                           onPressed: () async {
-                                            // final src = dataProvider.state.qualities[index].url;
-                                            dataProvider.updateCurrentQuality(dataProvider.state.qualities[index]);
-                                            playerProvider.setQuality(dataProvider.state.qualities[index]);
-                                            // selectedQuality = dataProvider.state.qualities[index]['quality'] ?? '720';
-                                            // dataProvider.updateCurrentQuality(dataProvider.state.qualities[index]);
-                                            // playerProvider.playVideo(src,
-                                            //     currentStream: dataProvider.state.currentStream,
-                                            //     preserveProgress: true);
-                                            Navigator.pop(context);
+                                            final quality = dataProvider.state.qualities[index];
+                                            try {
+                                              await playerProvider.setQuality(quality);
+                                              if (!dataProvider.state.qualities.contains(quality)) return;
+                                              dataProvider.updateCurrentQuality(quality);
+                                              if (context.mounted) Navigator.pop(context);
+                                            } catch (error) {
+                                              if (!context.mounted) return;
+                                              ScaffoldMessenger.of(context).showSnackBar(
+                                                SnackBar(content: Text('Could not switch quality: $error')),
+                                              );
+                                            }
                                           },
                                           style: ElevatedButton.styleFrom(
                                             shape: RoundedRectangleBorder(
@@ -93,8 +96,7 @@ class BottomControls extends StatelessWidget {
                                               // side: BorderSide(color: Colors.white)
                                             ),
                                             backgroundColor:
-                                                dataProvider.state.qualities[index].url ==
-                                                    dataProvider.state.currentQuality.url
+                                                dataProvider.state.qualities[index] == dataProvider.state.currentQuality
                                                 ? appTheme.accentColor
                                                 : appTheme.backgroundSubColor,
                                           ),
@@ -102,8 +104,7 @@ class BottomControls extends StatelessWidget {
                                             "${dataProvider.state.qualities[index].quality}",
                                             style: TextStyle(
                                               color:
-                                                  dataProvider.state.qualities[index].url ==
-                                                      dataProvider.state.currentQuality.url
+                                                  dataProvider.state.qualities[index] == dataProvider.state.currentQuality
                                                   ? appTheme.onAccent
                                                   : appTheme.accentColor,
                                               fontFamily: "Poppins",

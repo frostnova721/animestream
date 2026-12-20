@@ -7,8 +7,23 @@ import 'package:better_player/better_player.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 
+class NativeVideoQuality extends QualityStream {
+  final int group;
+  final int index;
+
+  NativeVideoQuality(String url, Map<dynamic, dynamic> track)
+      : group = track['group'] as int,
+        index = track['index'] as int,
+        super(
+          url: url,
+          resolution: "${track['width']}x${track['height']}",
+          quality: "${track['height']}p",
+          bandwidth: track['bitrate'] as int,
+        );
+}
+
 class BetterPlayerWrapper implements VideoController {
-  late BetterPlayerController controller = BetterPlayerController(_config);
+  late BetterPlayerController controller = BetterPlayerController(_config, loadManifest: null);
 
   final List<VoidCallback?> listeners = [];
 
@@ -100,7 +115,7 @@ class BetterPlayerWrapper implements VideoController {
 
   @override
   Widget getWidget() {
-    return BetterPlayer(controller: controller, key: key);
+    return BetterPlayer(controller: controller, key: key, controlsBuilder: null, subtitlesBuilder: null);
   }
 
   @override
@@ -170,31 +185,37 @@ class BetterPlayerWrapper implements VideoController {
     return controller.setAudioTrack(track);
   }
 
-  @override
-  Future<void> setQuality(QualityStream qs) async {
-    final track = _qsToAsmsTrack(qs);
-    if (track == null) {
-      return print("[ERROR] No matching track found for '${qs.resolution}', cannot set quality.");
+  Future<List<QualityStream>> getQualities(String url, String fallback) async {
+    final tracks = await controller.getVideoTracks();
+    if (tracks.length < 2) {
+      final label = tracks.isEmpty ? fallback : "${tracks.first['height']}p";
+      return [QualityStream(url: url, resolution: 'default', quality: label)];
     }
-
-    print("Found matching track: $track");
-    return controller.setTrack(track);
+    // The quality menu has one entry per height. Prefer the highest bitrate
+    // when the source contains several supported encodings at that height.
+    final byHeight = <int, NativeVideoQuality>{};
+    for (final track in tracks) {
+      final height = track['height'] as int;
+      final quality = NativeVideoQuality(url, track);
+      if (!byHeight.containsKey(height) || quality.bandwidth! > byHeight[height]!.bandwidth!) {
+        byHeight[height] = quality;
+      }
+    }
+    return [
+      QualityStream(url: url, resolution: 'auto', quality: 'Auto'),
+      for (final height in byHeight.keys.sorted((a, b) => b.compareTo(a))) byHeight[height]!,
+    ];
   }
 
-  BetterPlayerAsmsTrack? _qsToAsmsTrack(QualityStream qs) {
-    try {
-      return controller.betterPlayerAsmsTracks.firstWhere((element) {
-        final resMatch = element.height == (int.tryParse(qs.resolution.split("x").last) ?? 0);
-        // final bwMatch = element.bitrate == (qs.bandwidth ?? 0);
-        return resMatch;
-      }, orElse: () {
-        print("[ERROR] No matching track found for '${qs.resolution}', defaulting to first track.");
-        return controller.betterPlayerAsmsTracks.first;
-      });
-    } catch (err) {
-      return null;
+  @override
+  Future<void> setQuality(QualityStream qs) async {
+    if (qs.resolution == 'default') return;
+    if (qs is NativeVideoQuality) {
+      await controller.selectVideoTrack(group: qs.group, index: qs.index);
+    } else if (qs.resolution == 'auto') {
+      await controller.selectVideoTrack();
+    } else {
+      throw StateError('Unknown video track: ${qs.quality}');
     }
-    // return BetterPlayerAsmsTrack('', int.tryParse(qs.resolution.split("x").first) ?? 0,
-    //     int.tryParse(qs.resolution.split("x").last) ?? 0, qs.bandwidth ?? 0, 0, '', '');
   }
 }

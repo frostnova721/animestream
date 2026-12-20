@@ -5,14 +5,47 @@ import 'package:animestream/core/data/providers.dart';
 import 'package:animestream/core/network/network.dart';
 
 class ProviderManager {
-  ProviderManager({Uri? repository})
-    : baseUri = repository ?? defaultRepository;
+  ProviderManager({Uri? repository}) : baseUri = repository ?? defaultRepository;
 
-  static final defaultRepository = Uri.parse(
-    'https://raw.githubusercontent.com/frostnova721/provins/main/',
-  );
+  static final defaultRepository = Uri.parse('https://raw.githubusercontent.com/frostnova721/provins/main/');
 
   final Uri baseUri;
+
+  Map<String, ProviderDetails> availableUpdates(
+    Iterable<ProviderDetails> installed,
+    Iterable<ProviderDetails> catalog,
+  ) {
+    final listings = {for (final item in catalog) item.identifier: item};
+    final updates = <String, ProviderDetails>{};
+    for (final item in installed) {
+      final next = listings[item.identifier];
+      if (next == null || item.identifier.endsWith('_inbuilt')) continue;
+      // Older installations have no recorded origin. Confirm the URL in the UI.
+      if (item.repositoryUrl != null && item.repositoryUrl != baseUri.toString()) {
+        continue;
+      }
+      if (_isNewer(next.version, item.version)) {
+        updates[item.identifier] = next;
+      }
+    }
+    return updates;
+  }
+
+  // Compare dotted releases numerically, treating missing components as zero.
+  // Local imports and unrecognized version labels aren't comparable.
+  static bool _isNewer(String candidate, String current) {
+    final release = RegExp(r'^v?\d+(?:\.\d+)*$');
+    if (!release.hasMatch(candidate) || !release.hasMatch(current)) return false;
+    final a = candidate.replaceFirst('v', '').split('.').map(int.tryParse).toList();
+    final b = current.replaceFirst('v', '').split('.').map(int.tryParse).toList();
+    if (a.contains(null) || b.contains(null)) return false;
+    for (var i = 0; i < a.length || i < b.length; i++) {
+      final left = i < a.length ? a[i]! : 0;
+      final right = i < b.length ? b[i]! : 0;
+      if (left != right) return left > right;
+    }
+    return false;
+  }
 
   Uri providerUrl(String identifier) {
     validateIdentifier(identifier);
@@ -28,22 +61,17 @@ class ProviderManager {
         url.userInfo.isNotEmpty ||
         url.hasQuery ||
         url.hasFragment) {
-      throw const FormatException(
-        'Enter an HTTPS URL without credentials, query or fragment.',
-      );
+      throw const FormatException('Enter an HTTPS URL without credentials, query or fragment.');
     }
     final segments = url.pathSegments.toList();
     if (segments.isNotEmpty && segments.last.isEmpty) segments.removeLast();
     if (url.host == 'github.com') {
       if (segments.length == 2) {
         segments.add('main');
-      } else if (segments.length >= 4 &&
-          (segments[2] == 'tree' || segments[2] == 'blob')) {
+      } else if (segments.length >= 4 && (segments[2] == 'tree' || segments[2] == 'blob')) {
         segments.removeAt(2);
       } else {
-        throw const FormatException(
-          'Use a GitHub repository, branch or index.json link.',
-        );
+        throw const FormatException('Use a GitHub repository, branch or index.json link.');
       }
       if (segments[1].endsWith('.git')) {
         segments[1] = segments[1].substring(0, segments[1].length - 4);
@@ -104,7 +132,7 @@ class ProviderManager {
       if (row is! Map<String, dynamic>) {
         throw const FormatException('Invalid provider entry.');
       }
-      final item = ProviderDetails.fromMap({...row, 'code': null});
+      final item = ProviderDetails.fromMap({...row, 'code': null, 'repositoryUrl': baseUri.toString()});
       validateIdentifier(item.identifier);
       if (!ids.add(item.identifier)) {
         throw FormatException('Duplicate provider ID: ${item.identifier}');

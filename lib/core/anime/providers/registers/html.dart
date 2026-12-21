@@ -1,4 +1,4 @@
-import 'package:eira_dart/eira_dart.dart';
+import 'package:eira/eira.dart';
 import 'package:html/dom.dart';
 import 'package:html/parser.dart' as html;
 

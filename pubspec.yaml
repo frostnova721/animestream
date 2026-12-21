@@ -82,9 +82,10 @@ dependencies:
       url: https://github.com/frostnova721/commentum_client
 
   collection: any
-  eira_dart:
-    git:
-      url: https://github.com/frostnova721/eira_dart.git
+  eira: ^0.1.3 
+  # eira:
+  #   git:
+  #     url: https://github.com/frostnova721/eira.git
 
 dev_dependencies:
   flutter_test:

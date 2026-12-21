@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:animestream/core/app/logging.dart';
-import 'package:eira_dart/eira_dart.dart';
+import 'package:eira/eira.dart';
 import 'package:flutter/services.dart';
 
 import 'models.dart';

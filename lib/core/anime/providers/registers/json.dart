@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:eira_dart/eira_dart.dart';
+import 'package:eira/eira.dart';
 
 class JsonRegisters {
   static final _parse = RegExp(

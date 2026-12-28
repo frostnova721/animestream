@@ -12,11 +12,11 @@ class Anikoto implements AnimeProvider {
   final String providerName = "Anikoto";
 
   //final _baseUrl = "https://anikototv.to";
-  final _ajaxUrl = "https://anikototv.to/ajax";
+  final _ajaxUrl = "https://anikototv.bz/ajax";
   final _mapperUrl = "https://mapper.nekostream.site/";
 
   final _headers = {
-    "Referer": "https://anikototv.to/",
+    "Referer": "https://anikototv.bz/",
     "X-Requested-With": "XMLHttpRequest",
   };
 

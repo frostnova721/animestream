@@ -71,6 +71,9 @@ class PlayerProvider extends ChangeNotifier {
 
   /// Available playback speeds. This list is sorted!
   List<double> get playbackSpeeds => [
+    0.25,
+    0.5,
+    0.75,
     1,
     1.25,
     1.5,

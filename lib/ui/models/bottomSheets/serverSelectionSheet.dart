@@ -206,7 +206,7 @@ class ServerSelectionBottomSheetState extends State<ServerSelectionBottomSheet> 
 
     navigatorState
         ?.push(
-          MaterialPageRoute(
+          Watch.route(
             builder: (context) => MultiProvider(
               providers: [
                 ChangeNotifierProvider(

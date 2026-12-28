@@ -59,6 +59,11 @@ class _GeneralSettingState extends State<GeneralSetting> {
 
   final sources = SourceManager.instance.sources;
 
+  String get _defaultProvider {
+    final saved = currentUserSettings?.preferredProvider;
+    return sources.firstWhere((source) => source.identifier == saved, orElse: () => sources.first).identifier;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -137,8 +142,7 @@ class _GeneralSettingState extends State<GeneralSetting> {
                         );
                       },
                       label: "Default provider",
-                      description:
-                          (currentUserSettings?.preferredProvider ?? sources.first.identifier).replaceAll('_', ' '),
+                      description: _defaultProvider.replaceAll('_', ' '),
                       suffixIcon: Icon(Icons.arrow_drop_down),
                     ),
                     ClickableItem(
@@ -274,7 +278,7 @@ class _GeneralSettingState extends State<GeneralSetting> {
                 shrinkWrap: true,
                 itemCount: sources.length,
                 itemBuilder: (context, index) {
-                  final activeProvider = currentUserSettings?.preferredProvider ?? sources.first.identifier;
+                  final activeProvider = _defaultProvider;
                   return Container(
                     margin: const EdgeInsets.symmetric(vertical: 5),
                     clipBehavior: Clip.hardEdge,

@@ -3,27 +3,38 @@ import 'dart:math';
 
 import 'package:animestream/core/anime/extractors/kwik.dart';
 import 'package:animestream/core/anime/providers/models.dart';
+import 'package:animestream/core/network/cloudflare_verification.dart';
 import 'package:animestream/core/network/network.dart' as http;
 import 'package:html/parser.dart' as html;
 
 class AnimePahe extends AnimeProvider {
+  static final _home = Uri.https('animepahe.pw', '/');
+  AnimePahe({required Future<bool> Function(Uri) promptVerification})
+      : _verification = CloudflareVerification(promptVerification);
+
+  final CloudflareVerification _verification;
+
+  Future<http.HttpResponse> _get(Uri uri, {bool episode = false}) {
+    if (uri.origin != _home.origin || uri.userInfo.isNotEmpty) {
+      throw FormatException('Invalid AnimePahe URL');
+    }
+    return _verification.request(
+      episode ? uri : _home,
+      (_) => http.get(uri, headers: _headers, cacheDuration: Duration.zero),
+    );
+  }
+
   @override
   String providerName = "animepahe";
 
   final _headers = {
-    'Cookie': "__ddg1=;__ddg2_=",
     'referer': "https://animepahe.pw/",
   };
 
   @override
   Future<List<Map<String, String?>>> search(String query) async {
     query = query.replaceAll("-", "");
-    final String url = "https://animepahe.pw/api?m=search&q=$query";
-    final res = await http.get(
-      Uri.parse(url),
-      headers: _headers,
-      cacheDuration: const Duration(minutes: 5),
-    );
+    final res = await _get(Uri.https(_home.host, '/api', {'m': 'search', 'q': query}));
     final Map<String, dynamic> decoded = json.decode(res.body);
     final List<dynamic> results = decoded['data'];
     final List<Map<String, String?>> searchResults = [];
@@ -40,12 +51,8 @@ class AnimePahe extends AnimeProvider {
   @override
   Future<List<Map<String, dynamic>>> getAnimeEpisodeLink(String session, {bool dub = false}) async {
     List list = [];
-    final String url = "https://animepahe.pw/api?m=release&id=$session&sort=episode_asc`";
-    final data = await http.get(
-      Uri.parse(url),
-      headers: _headers,
-      cacheDuration: const Duration(minutes: 5),
-    );
+    final params = {'m': 'release', 'id': session, 'sort': 'episode_asc'};
+    final data = await _get(Uri.https(_home.host, '/api', params));
     final bodyDecoded = json.decode(data.body);
 
     list.add(bodyDecoded['data']);
@@ -53,11 +60,7 @@ class AnimePahe extends AnimeProvider {
 
     for (int i = 1; i < totalPages; i++) {
       if (i > 6) break; //sorry long episoded anime fans, its just not worth 40 requests. the time it gon take is huge!
-      final res = await http.get(
-        Uri.parse("$url&page=${i + 1}"),
-        headers: _headers,
-        cacheDuration: const Duration(minutes: 5),
-      );
+      final res = await _get(Uri.https(_home.host, '/api', {...params, 'page': '${i + 1}'}));
       list.add(json.decode(res.body)['data']);
     }
 
@@ -89,11 +92,7 @@ class AnimePahe extends AnimeProvider {
       {bool dub = false, String? metadata}) async {
     // return await getDownloadSources(episodeUrl, update, dub: dub, metadata: metadata);
 
-    final data = await http.get(
-      Uri.parse(episodeUrl),
-      headers: _headers,
-      cacheDuration: const Duration(hours: 1),
-    );
+    final data = await _get(Uri.parse(episodeUrl), episode: true);
     final document = html.parse(data.body);
     final streams = document.querySelectorAll('div#resolutionMenu > button');
     final links = [];
@@ -121,6 +120,10 @@ class AnimePahe extends AnimeProvider {
     // });
 
     final totalStreams = links.length;
+    if (totalStreams == 0) {
+      update([], true);
+      return;
+    }
     int returns = 0;
 
     links.forEach((e) {

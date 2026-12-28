@@ -6,13 +6,14 @@ import 'package:animestream/core/app/logging.dart';
 import 'package:animestream/core/app/runtimeDatas.dart';
 import 'package:animestream/core/data/animeSpecificPreferenceStore.dart';
 import 'package:animestream/core/data/models.dart';
-import 'package:animestream/main.dart';
+import 'package:animestream/animestream.dart';
 import 'package:animestream/ui/models/playerControllers/betterPlayer.dart';
 import 'package:animestream/ui/models/widgets/player/controls.dart';
 import 'package:animestream/ui/models/widgets/player/gestureOverlay.dart';
 import 'package:animestream/ui/models/widgets/subtitles/subViewer.dart';
 import 'package:animestream/core/data/models/subtitleSettings.dart';
 import 'package:better_player/better_player.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -30,6 +31,15 @@ class Watch extends StatefulWidget {
   final VideoController controller;
   final bool localSource;
   const Watch({super.key, required this.controller, this.localSource = false});
+
+  // Desktop zoom transitions can crash the raster thread when Flutter
+  // snapshots the external video texture. Animate the live player instead.
+  static MaterialPageRoute<void> route({required WidgetBuilder builder}) {
+    return MaterialPageRoute<void>(
+      allowSnapshotting: defaultTargetPlatform != TargetPlatform.windows && defaultTargetPlatform != TargetPlatform.linux,
+      builder: builder,
+    );
+  }
 
   @override
   State<Watch> createState() => _WatchState();
@@ -313,23 +323,24 @@ class _WatchState extends State<Watch> with WidgetsBindingObserver, RouteAware {
     return PopScope(
       canPop: true,
       onPopInvokedWithResult: (didPop, result) async {
+        if (!didPop) return;
+        // Saving progress can outlive this route.
+        final dp = context.read<PlayerDataProvider>();
+        final app = context.read<AppProvider>();
+        app.setTitlebarColor(null);
+        final cleanup = [app.setFullScreen(false), dp.stopRPC()];
         // save the last watched duration
         if (isInitiated && (controller.duration ?? 0) > 0) {
-          final dp = context.read<PlayerDataProvider>();
           final pos = (controller.position ?? 0).toDouble();
           final dur = controller.duration!.toDouble();
           double watchPercentage = (dur <= 0) ? 0.0 : (pos / dur);
           watchPercentage = watchPercentage.clamp(0.0, 1.0);
-          await saveAnimeSpecificPreference(
+          cleanup.add(saveAnimeSpecificPreference(
             dp.showId.toString(),
             AnimeSpecificPreference(lastWatchDuration: {dp.state.currentEpIndex + 1: watchPercentage * 100}),
-          );
+          ));
         }
-        await context.read<AppProvider>()
-          ..setFullScreen(false)
-          ..setTitlebarColor(null);
-
-        await context.read<PlayerDataProvider>().stopRPC();
+        await Future.wait(cleanup);
       },
       child: Scaffold(
         backgroundColor: Colors.black,

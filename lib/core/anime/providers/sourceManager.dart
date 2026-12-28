@@ -3,12 +3,12 @@ import 'package:animestream/core/anime/providers/animegg.dart';
 import 'package:animestream/core/anime/providers/animeonsen.dart';
 import 'package:animestream/core/anime/providers/animepahe.dart';
 import 'package:animestream/core/anime/providers/anizone.dart';
-import 'package:animestream/core/anime/providers/reanime.dart';
 import 'package:animestream/core/anime/providers/providerDetails.dart';
 import 'package:animestream/core/anime/providers/providerManager.dart';
 import 'package:animestream/core/anime/providers/providerPlugin.dart';
 import 'package:animestream/core/anime/providers/models.dart';
 import 'package:animestream/core/app/runtimeDatas.dart';
+import 'package:animestream/ui/models/widgets/cloudflare_verification.dart';
 import 'package:flutter/material.dart';
 
 /// This Singleton manages all the sources/providers
@@ -28,7 +28,7 @@ class SourceManager {
     "AniZone",
     "Anikoto",
     "Animegg",
-    "ReAnime",
+    "AnimePahe",
   ]
       .map((e) => ProviderDetails(
           name: e,
@@ -129,12 +129,11 @@ class SourceManager {
 }
 
 final Map<String, AnimeProvider> sources = {
-  "animepahe": AnimePahe(),
+  "animepahe": AnimePahe(promptVerification: promptCloudflareVerification),
   "animeonsen": AnimeOnsen(),
   "anizone": AniZone(),
   "animegg": Animegg(),
   "anikoto": Anikoto(),
-  "reanime": ReAnime(),
 };
 
 AnimeProvider getClass(String source) {

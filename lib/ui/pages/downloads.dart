@@ -411,7 +411,7 @@ class _DownloadsPageState extends State<DownloadsPage> with TickerProviderStateM
     }
 
     Navigator.of(context).push(
-      MaterialPageRoute(
+      Watch.route(
         builder: (context) => MultiProvider(
           providers: [
             ChangeNotifierProvider(

@@ -1,6 +1,6 @@
 import "dart:io";
 
-import "package:animestream/main.dart";
+import "package:animestream/animestream.dart";
 import "package:flutter/material.dart";
 import "package:flutter/services.dart";
 

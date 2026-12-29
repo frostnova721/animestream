@@ -437,7 +437,7 @@ class Anilist extends Database implements Tracker {
 
   @override
   Future<List<UserAnimeList>> getUserAnimeList(String userName, {List<MediaStatus>? status}) =>
-      AnilistQueries().getUserAnimeList(userName, status: status);
+      AnilistQueries().getUserAnimeList(status: status);
 
   @override
   Future<DatabaseMutationResult?> mutateAnimeList({

@@ -43,6 +43,7 @@ class MainNavProvider extends ChangeNotifier {
   UserModel? get userProfile => _userProfile;
   set userProfile(UserModel? user) {
     _userProfile = user;
+    storedUserData = user;
     notifyListeners();
   }
 
@@ -277,7 +278,7 @@ class MainNavProvider extends ChangeNotifier {
 
       // fetches "from your planned" list
       if (userName != null)
-        AnilistQueries().getUserAnimeList(userName, status: [MediaStatus.PLANNING]).onError((e, st) {
+        AnilistQueries().getUserAnimeList(status: [MediaStatus.PLANNING]).onError((e, st) {
           plannedList.state = LoadingState.error;
           Logs.app.log("Error fetching planned list. $e");
           return <UserAnimeList>[];
@@ -416,7 +417,6 @@ class MainNavProvider extends ChangeNotifier {
     if (loggedIn && userProfile == null) {
       //load the userprofile and list if the user just signed in!
       userProfile = await AnilistLogin().getUserProfile();
-      storedUserData = userProfile;
       Logs.app.log("[AUTHENTICATION] ${storedUserData?.name} Login Successful");
       await loadListsForHome(userName: userProfile!.name);
     } else if (loggedIn && userProfile != null) {

@@ -5,11 +5,11 @@ import 'package:animestream/core/data/providers.dart';
 import 'package:animestream/core/network/network.dart';
 
 class ProviderManager {
-  ProviderManager({Uri? repository}) : baseUri = repository ?? defaultRepository;
+  ProviderManager({Uri? repository}) : baseUri = repository;
 
-  static final defaultRepository = Uri.parse('https://raw.githubusercontent.com/frostnova721/provins/main/');
+  final Uri? baseUri;
 
-  final Uri baseUri;
+  Uri get _repository => baseUri ?? (throw StateError('No provider repository configured.'));
 
   Map<String, ProviderDetails> availableUpdates(
     Iterable<ProviderDetails> installed,
@@ -17,6 +17,7 @@ class ProviderManager {
   ) {
     final listings = {for (final item in catalog) item.identifier: item};
     final updates = <String, ProviderDetails>{};
+    if (baseUri == null) return updates;
     for (final item in installed) {
       final next = listings[item.identifier];
       if (next == null || item.identifier.endsWith('_inbuilt')) continue;
@@ -49,7 +50,7 @@ class ProviderManager {
 
   Uri providerUrl(String identifier) {
     validateIdentifier(identifier);
-    return baseUri.resolve('providers/$identifier.eira');
+    return _repository.resolve('providers/$identifier.eira');
   }
 
   /// Accept an HTTPS directory, a direct index.json URL, or a GitHub repository.
@@ -121,7 +122,7 @@ class ProviderManager {
   }
 
   Future<List<ProviderDetails>> fetchProvidersRepo() async {
-    final response = await get(baseUri.resolve('index.json'));
+    final response = await get(_repository.resolve('index.json'));
     if (response.statusCode != 200) {
       throw Exception('Provider catalog returned HTTP ${response.statusCode}.');
     }
@@ -132,7 +133,7 @@ class ProviderManager {
       if (row is! Map<String, dynamic>) {
         throw const FormatException('Invalid provider entry.');
       }
-      final item = ProviderDetails.fromMap({...row, 'code': null, 'repositoryUrl': baseUri.toString()});
+      final item = ProviderDetails.fromMap({...row, 'code': null, 'repositoryUrl': _repository.toString()});
       validateIdentifier(item.identifier);
       if (!ids.add(item.identifier)) {
         throw FormatException('Duplicate provider ID: ${item.identifier}');

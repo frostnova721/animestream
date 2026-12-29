@@ -58,31 +58,10 @@ class ServerSelectionBottomSheetState extends State<ServerSelectionBottomSheet> 
           widget.provider.epLinks[widget.episodeIndex].episodeLink,
           dub: provider.preferDubs,
           metadata: provider.epLinks[widget.episodeIndex].metadata,
-          (list, finished) {
-            if (mounted)
-              setState(() {
-                if (finished) {
-                  _isLoading = widget.type == ServerSheetType.download ? true : false;
-                }
-                streamSources = streamSources + list;
-                if (widget.type == ServerSheetType.download) {
-                  list.forEach((element) async {
-                    qualities.add(
-                      DownloadStreamOptions(
-                        videoStream: QualityStream(quality: element.quality, url: element.url, resolution: "??"),
-                        audioStreams: const [],
-                        server: "${element.server}  ${element.backup ? "- backup" : ""}",
-                        subtitleUrl: element.subtitle,
-                        headers: element.customHeaders ?? {},
-                      ),
-                    );
-                  });
-                  if (mounted)
-                    setState(() {
-                      _isLoading = false;
-                    });
-                }
-              });
+          (list, finished) async {
+            if (!mounted) return;
+            await Future.wait(list.map(getQualities));
+            if (mounted && finished) setState(() => _isLoading = false);
           },
         );
       } catch (err) {
@@ -221,10 +200,7 @@ class ServerSelectionBottomSheetState extends State<ServerSelectionBottomSheet> 
                     startIndex: widget.episodeIndex,
                     altDatabases: provider.altDatabases,
                     preferDubs: provider.preferDubs,
-                    lastWatchDuration:
-                        provider.lastWatchedDurationMap?[provider.watched < provider.epLinks.length
-                            ? provider.watched + 1
-                            : provider.watched],
+                    lastWatchDuration: provider.resumePercentForEpisode(widget.episodeIndex),
                   ),
                 ),
                 ChangeNotifierProvider(create: (context) => PlayerProvider(controller, true)),

@@ -54,3 +54,5 @@ localChangelog.md
 .fvm/
 
 pubspec_overrides.yaml
+
+/test/

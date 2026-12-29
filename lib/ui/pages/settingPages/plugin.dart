@@ -24,7 +24,7 @@ class _PluginPageState extends State<PluginPage> with SingleTickerProviderStateM
   final _manager = SourceManager.instance;
   late ProviderManager _repository;
   List<ProviderDetails>? _catalog;
-  bool _loading = true;
+  bool _loading = false;
 
   @override
   void initState() {
@@ -33,7 +33,10 @@ class _PluginPageState extends State<PluginPage> with SingleTickerProviderStateM
     _tabController = TabController(length: 2, vsync: this);
     _repository =
         widget.repository ?? ProviderManager(repository: saved == null ? null : ProviderManager.parseRepository(saved));
-    _refresh();
+    if (_repository.baseUri != null) {
+      _loading = true;
+      _refresh();
+    }
   }
 
   bool _busy = false;
@@ -53,7 +56,7 @@ class _PluginPageState extends State<PluginPage> with SingleTickerProviderStateM
 
   Future<void> _editRepository() async {
     final form = GlobalKey<FormState>();
-    var input = _repository.baseUri.toString();
+    var input = _repository.baseUri?.toString() ?? '';
     final selected = await showDialog<Uri>(
       context: context,
       builder: (context) => AlertDialog(
@@ -96,10 +99,6 @@ class _PluginPageState extends State<PluginPage> with SingleTickerProviderStateM
           ),
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, ProviderManager.defaultRepository),
-            child: const Text('Use Provins'),
-          ),
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
           FilledButton(
             onPressed: () {
@@ -116,13 +115,11 @@ class _PluginPageState extends State<PluginPage> with SingleTickerProviderStateM
       return;
     }
     final next = ProviderManager(repository: selected);
-    List<ProviderDetails>? catalog;
-    if (selected != ProviderManager.defaultRepository) {
-      try {
-        catalog = await next.fetchProvidersRepo().timeout(const Duration(seconds: 15));
-      } catch (_) {
-        throw const FormatException('Could not load a valid index.json. Your repository was not changed.');
-      }
+    final List<ProviderDetails> catalog;
+    try {
+      catalog = await next.fetchProvidersRepo().timeout(const Duration(seconds: 15));
+    } catch (_) {
+      throw const FormatException('Could not load a valid index.json. Your repository was not changed.');
     }
     if (!mounted) return;
     await Settings().writeSettings(SettingsModel(providerRepository: selected.toString()));
@@ -130,9 +127,8 @@ class _PluginPageState extends State<PluginPage> with SingleTickerProviderStateM
     setState(() {
       _repository = next;
       _catalog = catalog;
-      _loading = catalog == null;
+      _loading = false;
     });
-    if (catalog == null) await _refresh();
   }
 
   Future<bool> _confirm(String action, String name, {String? message}) async {
@@ -323,6 +319,7 @@ class _PluginPageState extends State<PluginPage> with SingleTickerProviderStateM
 
   Widget _installed(List<ProviderDetails> items) {
     if (items.isEmpty) return const Center(child: Text('No providers installed.'));
+    if (_repository.baseUri == null) return _list(items, installed: true);
     final updates = _repository.availableUpdates(items, _catalog ?? const []);
     final compatible = Map.of(updates)..removeWhere((_, item) => item.compatibilityIssue != null);
     return Column(
@@ -374,11 +371,20 @@ class _PluginPageState extends State<PluginPage> with SingleTickerProviderStateM
 
   Widget _available(Set<String> ids) {
     final url = _repository.baseUri;
+    if (url == null) {
+      return Center(
+        child: FilledButton.icon(
+          onPressed: _busy ? null : () => _run(_editRepository),
+          icon: const Icon(Icons.add_link),
+          label: const Text('Add repository'),
+        ),
+      );
+    }
     return Column(
       children: [
         ListTile(
           leading: const Icon(Icons.link),
-          title: Text(url == ProviderManager.defaultRepository ? 'Provins' : 'Custom repository'),
+          title: const Text('Provider repository'),
           subtitle: Text(url.toString(), maxLines: 2, overflow: TextOverflow.ellipsis),
           onTap: _busy ? null : () => _run(_editRepository),
           trailing: Row(

@@ -22,9 +22,9 @@ class AnimeLists extends StatefulWidget {
 class _AnimeListsState extends State<AnimeLists> with TickerProviderStateMixin {
   @override
   void initState() {
+    super.initState();
     tabController = TabController(length: 4, vsync: this);
     getAnimeList();
-    super.initState();
   }
 
   List<AnimeCard> watchingList = [];
@@ -116,11 +116,23 @@ class _AnimeListsState extends State<AnimeLists> with TickerProviderStateMixin {
     });
   }
 
-  final userName = storedUserData?.name ?? "User";
+  bool _loadFailed = false;
 
   Future<void> getAnimeList() async {
-    final list = await DatabaseHandler().getUserAnimeList(userName);
-    if (list.isEmpty) throw new Exception("List is empty lil bro!");
+    if (_loadFailed) setState(() => _loadFailed = false);
+    final List<UserAnimeList> list;
+    try {
+      list = await DatabaseHandler().getUserAnimeList(storedUserData?.name ?? '');
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          dataLoaded = false;
+          _loadFailed = true;
+        });
+      }
+      return;
+    }
+    if (!mounted) return;
     rawAnimeList = list;
     sort(SortType.RecentlyUpdated);
     setState(() {
@@ -187,6 +199,21 @@ class _AnimeListsState extends State<AnimeLists> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
+    if (_loadFailed) {
+      return Scaffold(
+        backgroundColor: appTheme.backgroundColor,
+        appBar: AppBar(title: const Text('My List')),
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Could not load your anime list.'),
+              TextButton(onPressed: getAnimeList, child: const Text('Retry')),
+            ],
+          ),
+        ),
+      );
+    }
     return Scaffold(
       backgroundColor: appTheme.backgroundColor,
       body: Padding(
@@ -213,7 +240,7 @@ class _AnimeListsState extends State<AnimeLists> with TickerProviderStateMixin {
                           Container(
                             padding: EdgeInsets.only(left: 10, right: 20),
                             child: Text(
-                              "${userName}'s List",
+                              'My List',
                               style: TextStyle(
                                 color: appTheme.textMainColor,
                                 fontFamily: "Rubik",

@@ -68,6 +68,13 @@ class InfoProvider extends ChangeNotifier {
 
   Map? get lastWatchedDurationMap => _lastWatchedDurationMap;
 
+  double? resumePercentForEpisode(int episodeIndex) {
+    // Watch saves progress by one-based position in the episode list.
+    final raw = lastWatchedDurationMap?[episodeIndex + 1];
+    final percent = raw is num ? raw.toDouble() : double.tryParse(raw?.toString() ?? '');
+    return percent != null && percent.isFinite ? percent.clamp(0.0, 100.0) : null;
+  }
+
   int get watched => _watched;
   int get viewMode => _viewMode;
   int get currentPageIndex => _currentPageIndex;

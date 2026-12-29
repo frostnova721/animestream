@@ -1,5 +1,6 @@
 import 'package:animestream/core/data/secureStorage.dart';
 import 'package:animestream/core/database/anilist/anilist.dart';
+import 'package:animestream/core/database/anilist/login.dart';
 import 'package:animestream/core/database/anilist/types.dart';
 import 'package:animestream/core/commons/enums.dart';
 
@@ -30,7 +31,8 @@ class AnilistQueries {
     return progress;
   }
 
-  Future<List<UserAnimeList>> getUserAnimeList(String userName, {List<MediaStatus>? status}) async {
+  Future<List<UserAnimeList>> getUserAnimeList({List<MediaStatus>? status}) async {
+    final viewer = await AnilistLogin.currentViewer();
     final statusStr = 
         (status != null && status.isNotEmpty)
             ? status.length > 1
@@ -38,7 +40,7 @@ class AnilistQueries {
                 : ", status: ${status.first.name}"
             : "";
     final query = '''query {
-  MediaListCollection(userName: "$userName", type: ANIME${statusStr}, sort: UPDATED_TIME) {
+  MediaListCollection(userId: ${viewer.id}, type: ANIME${statusStr}, sort: UPDATED_TIME) {
     lists {
       name
       entries {
@@ -63,7 +65,7 @@ class AnilistQueries {
   }
 }''';
 
-    final res = await Anilist().fetchQuery(query, null, token: await getSecureVal(SecureStorageKey.anilistToken));
+    final res = await Anilist().fetchQuery(query, null, token: viewer.token);
     final List<dynamic> data = res['MediaListCollection']['lists'];
     final List<UserAnimeList> arrangedList = [];
     for (final element in data) {

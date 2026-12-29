@@ -31,14 +31,7 @@ class DownloadItem {
   // The audio streams to download (if any)
   final List<AudioStream> audioStreams;
 
-  // Notifier for UI updation
-  final ValueNotifier<int> progressNotifier = ValueNotifier(0);
-
-  int get progress => progressNotifier.value;
-
-  set progress(int prg) {
-    progressNotifier.value = prg;
-  }
+  final statsNotifier = ValueNotifier(const DownloadStats());
 
   // Again a notifier for status updation on UI
   final ValueNotifier<DownloadStatus> statusNotifier = ValueNotifier(DownloadStatus.queued);
@@ -69,7 +62,7 @@ class DownloadItem {
          videoStream != null || (url != null && url.isNotEmpty) || mock,
          "Either url or videoStream must be provided",
        ) {
-    progressNotifier.value = progress;
+    statsNotifier.value = DownloadStats(progress: progress);
     statusNotifier.value = status;
   }
 

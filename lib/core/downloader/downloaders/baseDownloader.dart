@@ -56,14 +56,84 @@ abstract class BaseDownloader {
   @nonVirtual
   Future<void> get cancelSignal => _cancelSignal.future;
 
+  Timer? _statsTimer;
+  final _clock = Stopwatch();
+  final _samples = <({int bytes, int micros})>[];
+  int _received = 0;
+  int _previousBytes = 0;
+  int? _total;
+  int? _progress = 0;
+  String? _path;
+
+  void startProgress(String path, {int received = 0, int? total, int? progress = 0}) {
+    _path = path;
+    _received = received;
+    _total = total;
+    _progress = progress;
+    _startTimer();
+  }
+
+  void recordBytes(int count) => _received += count;
+
+  int get receivedBytes => _received;
+
+  void updateProgress(int progress) => _progress = progress.clamp(0, 100);
+
+  DownloadStats _snapshot([double speed = 0]) {
+    final total = _total;
+    final percent = total == null || status == DownloadStatus.completed
+        ? _progress
+        : (_received * 100 ~/ total).clamp(0, 100);
+    return DownloadStats(progress: percent, receivedBytes: _received, totalBytes: total, bytesPerSecond: speed);
+  }
+
+  void _stopTimer() {
+    _statsTimer?.cancel();
+    _statsTimer = null;
+    _clock.stop();
+    _samples.clear();
+  }
+
+  void _startTimer() {
+    if (_path == null || _statsTimer != null || status != DownloadStatus.downloading) return;
+    _previousBytes = _received;
+    _clock
+      ..reset()
+      ..start();
+    _statsTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      final elapsed = _clock.elapsedMicroseconds;
+      _clock.reset();
+      final bytes = _received - _previousBytes;
+      _previousBytes = _received;
+      // Smooth active transfers, but show a stall on the first idle tick.
+      if (bytes == 0) {
+        _samples.clear();
+      } else {
+        _samples.add((bytes: bytes, micros: elapsed));
+        if (_samples.length > 3) _samples.removeAt(0);
+      }
+      var sum = 0;
+      var micros = 0;
+      for (final sample in _samples) {
+        sum += sample.bytes;
+        micros += sample.micros;
+      }
+      final speed = micros > 0 ? sum * Duration.microsecondsPerSecond / micros : 0.0;
+      task.sendPort?.send(DownloadMessage(
+        status: 'progress', id: task.id, stats: _snapshot(speed), extras: [task.fileName, _path!],
+      ));
+    });
+  }
+
   @nonVirtual
-  void setPausedStatus(int progress, int resumeFrom, String filepath) {
+  void setPausedStatus(int resumeFrom, String filepath) {
+    _stopTimer();
     _status = DownloadStatus.paused;
     task.sendPort?.send(
       DownloadMessage(
         status: 'paused',
+        stats: _snapshot(),
         id: task.id,
-        message: "Paused at $progress%",
         extras: [resumeFrom, filepath], // Just pass which segment index it should resume from!
       ),
     );
@@ -71,16 +141,20 @@ abstract class BaseDownloader {
 
   @nonVirtual
   void setCancelledStatus() {
+    _stopTimer();
     _status = DownloadStatus.cancelled;
-    task.sendPort?.send(DownloadMessage(status: 'cancel', id: task.id, message: "Download cancelled on user request"));
+    task.sendPort?.send(DownloadMessage(status: 'cancel', id: task.id, stats: _snapshot()));
   }
 
   @nonVirtual
   void setCompletedStatus(String finalPath, {bool silent = false}) {
+    _stopTimer();
+    _progress = 100;
     _status = DownloadStatus.completed;
     task.sendPort?.send(
       DownloadMessage(
         status: 'complete',
+        stats: _snapshot(),
         id: task.id,
         extras: [task.fileName, finalPath],
         message: "Download complete.",
@@ -91,8 +165,9 @@ abstract class BaseDownloader {
 
   @nonVirtual
   void setFailedStatus(String message) {
+    _stopTimer();
     _status = DownloadStatus.failed;
-    task.sendPort?.send(DownloadMessage(status: 'fail', id: task.id, message: message));
+    task.sendPort?.send(DownloadMessage(status: 'fail', id: task.id, message: message, stats: _snapshot()));
   }
 
   /// Sends a line to the main isolate's downloader log (isolates can't write the log files themselves).
@@ -100,13 +175,6 @@ abstract class BaseDownloader {
   void log(String message) {
     // print("[DOWNLOADER]<${task.id}> $message");
     task.sendPort?.send(DownloadMessage(status: 'log', id: task.id, message: message));
-  }
-
-  @nonVirtual
-  void updateProgress(int progress, String finalPath) {
-    task.sendPort?.send(
-      DownloadMessage(status: 'progress', id: task.id, progress: progress, extras: [task.fileName, finalPath]),
-    );
   }
 
   /// Set up the isolate ports for communicating with main thread.
@@ -123,6 +191,7 @@ abstract class BaseDownloader {
         switch (msg) {
           case 'cancel':
             {
+              _stopTimer();
               onCancel();
               if (!_cancelSignal.isCompleted) _cancelSignal.complete();
               if (_status == DownloadStatus.paused) {
@@ -142,6 +211,7 @@ abstract class BaseDownloader {
           case 'resume':
             {
               _status = DownloadStatus.downloading;
+              _startTimer();
               task.sendPort?.send(DownloadMessage(status: 'downloading', id: task.id));
               if (_completer != null && !_completer!.isCompleted) {
                 _completer!.complete();

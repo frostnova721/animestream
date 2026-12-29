@@ -40,10 +40,6 @@ class Downloader {
   /// Count of Refetching failed segments
   static int MAX_RETRY_ATTEMPTS = 10;
 
-  /// Map which stores the last progress update of each download
-  /// Used for throttling the download progress notification
-  final Map<int, int> _lastProgressUpdate = {};
-
   int get activeCount =>
       DownloadManager.downloadingItems.where((item) => item.status == DownloadStatus.downloading).length;
 
@@ -169,7 +165,7 @@ class Downloader {
     _resumeTask(id);
   }
 
-  Future<void> _pauseTask(int id, int progress, int nextSegmentIndex, String? filePath) async {
+  Future<void> _pauseTask(int id, int nextSegmentIndex, String? filePath) async {
     final item = _getDownloadItem(id);
     item.status = DownloadStatus.paused;
     item.lastDownloadedPart = nextSegmentIndex == -1 ? null : nextSegmentIndex;
@@ -191,7 +187,7 @@ class Downloader {
     final item = _getDownloadItem(id);
 
     // Set the item to initial condition!
-    item.progress = 0;
+    item.statsNotifier.value = const DownloadStats();
     item.status = DownloadStatus.downloading;
     item.lastDownloadedPart = null;
 
@@ -205,9 +201,8 @@ class Downloader {
     }
 
     // cancel all state and try again
-    item.progress = 0;
+    item.statsNotifier.value = const DownloadStats();
     item.lastDownloadedPart = null;
-    _lastProgressUpdate.remove(id);
     item.status = DownloadStatus.queued;
     await _processQueue();
   }
@@ -217,26 +212,22 @@ class Downloader {
       print("Recieved message. But not as DownloadMessage!\nMessage: $msg");
       return;
     }
+    final item = _maybeGetDownloadItem(msg.id);
+    final previous = item?.statsNotifier.value.progress;
+    if (item != null && msg.stats != null) item.statsNotifier.value = msg.stats!;
     switch (msg.status) {
       // Stuff for download state
       case 'progress':
         {
-          _maybeGetDownloadItem(msg.id)?.progress = msg.progress;
-          // Only update system notification every 2% to reduce overhead
-          if (msg.progress % 2 == 0) {
-            // update on each second (prevents stuck on 100%)
-            final now = DateTime.now().millisecondsSinceEpoch;
-            if ((now - (_lastProgressUpdate[msg.id] ?? 0)) >= 1000) {
-              _helper.sendProgressNotif(msg.id, msg.progress, msg.extras[0] as String, msg.extras[1] as String);
-              _lastProgressUpdate[msg.id] = now;
-            }
-          }
-          if (msg.progress % 10 == 0) logger?.log("<${msg.id}> Progress: ${msg.progress}%");
+          final progress = msg.stats?.progress;
+          if (item == null || progress == null || progress == previous) break;
+          _helper.sendProgressNotif(msg.id, progress, msg.extras[0] as String, msg.extras[1] as String);
+          if (progress ~/ 10 != (previous ?? 0) ~/ 10) logger?.log("<${msg.id}> Progress: $progress%");
           break;
         }
       case 'downloading':
         {
-          _maybeGetDownloadItem(msg.id)?.status = DownloadStatus.downloading;
+          item?.status = DownloadStatus.downloading;
           logger?.log("<${msg.id}> Changed download state to 'downloading'.");
           break;
         }
@@ -264,7 +255,6 @@ class Downloader {
         }
       case 'fail':
         {
-          final item = _maybeGetDownloadItem(msg.id);
           if (item == null || item.status == DownloadStatus.failed) break;
 
           item.status = DownloadStatus.failed;
@@ -283,7 +273,7 @@ class Downloader {
           break;
         }
       case 'paused':
-        _pauseTask(msg.id, msg.progress, msg.extras.first as int, msg.extras[1] as String);
+        _pauseTask(msg.id, msg.extras.first as int, msg.extras[1] as String);
         logger?.log("<${msg.id}> Download paused.");
         break;
 

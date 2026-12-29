@@ -83,6 +83,10 @@ class StreamDownloader extends BaseDownloader {
 
       await _loadSubtitles(finalPath);
 
+      final totalUnits = video.segments.length + audio.segments.length;
+      int progress() => totalUnits == 0 ? 0 : (video.nextToWrite + audio.nextToWrite) * 100 ~/ totalUnits;
+      startProgress(finalPath, progress: progress());
+
       // When resuming into a remuxer, it still needs the init segment that was skipped over
       final skippedInit = video.segments.take(video.nextToWrite).where((s) => s.isInit).lastOrNull;
       if (skippedInit != null && _remuxer != null) {
@@ -91,8 +95,6 @@ class StreamDownloader extends BaseDownloader {
       }
 
       final maxLookahead = task.parallelBatches * 2;
-      int lastUpdatedProgress = 0; // Dont notify if progress is same
-      int lastDownloadedSegmentIndex = -1;
       Object? downloadError;
 
       // Keep up to [maxParallel] fetches in flight, but never run too far ahead of the writer,
@@ -126,7 +128,7 @@ class StreamDownloader extends BaseDownloader {
             print("Already waiting. Skipping duplicate pause.");
             return;
           }
-          setPausedStatus(lastUpdatedProgress, lastDownloadedSegmentIndex, finalPath);
+          setPausedStatus(video.nextToWrite, finalPath);
           completer = Completer();
           try {
             timer = Timer(Duration(minutes: 1), () => completer!.completeError(Exception("Isolate wait timeout")));
@@ -167,19 +169,10 @@ class StreamDownloader extends BaseDownloader {
           _logContainerOnce(video, segment, bytes);
           await _write(segment, bytes, isAudio: false);
           video.nextToWrite++;
-          lastDownloadedSegmentIndex = video.nextToWrite;
           wroteSomething = true;
         }
 
-        if (wroteSomething) {
-          final totalUnits = video.segments.length + audio.segments.length;
-          final completedUnits = video.nextToWrite + audio.nextToWrite;
-          final progress = totalUnits > 0 ? ((completedUnits / totalUnits) * 100).toInt() : 0;
-          if (progress > lastUpdatedProgress && (progress - lastUpdatedProgress >= 2 || progress == 100)) {
-            updateProgress(progress, finalPath);
-            lastUpdatedProgress = progress;
-          }
-        }
+        if (wroteSomething) updateProgress(progress());
 
         if (downloadError != null) throw downloadError!;
 
@@ -227,6 +220,7 @@ class StreamDownloader extends BaseDownloader {
     final res = await helper.downloadSegmentWithRetries(
       segment.url,
       task.retryAttempts,
+      onBytes: recordBytes,
       cancel: cancelSignal,
       customHeaders: {
         ...task.customHeaders,

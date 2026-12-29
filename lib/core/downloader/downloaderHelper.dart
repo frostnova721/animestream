@@ -113,6 +113,7 @@ class DownloaderHelper {
     String url, {
     Map<String, String> customHeaders = const {},
     Duration idleTimeout = const Duration(seconds: 10),
+    void Function(int)? onBytes,
     Future<void>? cancel,
   }) async {
     final abort = Completer<void>();
@@ -148,6 +149,7 @@ class DownloaderHelper {
       await for (final chunk in streamed.stream) {
         resetIdle(); // still receiving data, so keep going however long it takes in total
         body.add(chunk);
+        onBytes?.call(chunk.length);
       }
       return http.Response.bytes(body.takeBytes(), streamed.statusCode, headers: streamed.headers, request: request);
     } on http.RequestAbortedException {
@@ -161,6 +163,7 @@ class DownloaderHelper {
   Future<http.Response> downloadSegmentWithRetries(
     String url,
     int totalAttempts, {
+    void Function(int)? onBytes,
     Map<String, String> customHeaders = const {},
     Future<void>? cancel,
   }) async {
@@ -170,6 +173,7 @@ class DownloaderHelper {
         currentAttempt++;
         final res = await downloadSegment(
           url,
+          onBytes: onBytes,
           customHeaders: customHeaders,
           cancel: cancel,
         );

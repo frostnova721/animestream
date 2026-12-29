@@ -22,7 +22,6 @@ import 'package:animestream/ui/pages/watch.dart';
 import 'package:flutter/material.dart';
 import 'package:animestream/core/anime/providers/sourceManager.dart';
 import 'package:provider/provider.dart';
-import 'package:collection/collection.dart';
 
 class DownloadStreamOptions({
   required final QualityStream videoStream,
@@ -49,79 +48,53 @@ class ServerSelectionBottomSheetState extends State<ServerSelectionBottomSheet> 
 
   final src = SourceManager.instance;
 
-  Future<void> getStreams(InfoProvider provider, {bool directElseBlock = false}) async {
-    streamSources = [];
-    if (widget.type == ServerSheetType.download && !directElseBlock) {
-      try {
-        await src.getDownloadSources(
-          widget.provider.selectedSource.identifier,
-          widget.provider.epLinks[widget.episodeIndex].episodeLink,
-          dub: provider.preferDubs,
-          metadata: provider.epLinks[widget.episodeIndex].metadata,
-          (list, finished) async {
-            if (!mounted) return;
-            await Future.wait(list.map(getQualities));
-            if (mounted && finished) setState(() => _isLoading = false);
-          },
+  Future<void> getStreams(InfoProvider provider) async {
+    final source = provider.selectedSource.identifier;
+    final episode = provider.epLinks[widget.episodeIndex];
+    final downloading = widget.type == ServerSheetType.download;
+    final pending = <Future<void>>[];
+
+    void onSources(List<VideoStream> list, bool finished) {
+      if (!mounted) return;
+      if (downloading) {
+        // Providers can emit several batches before an empty final callback.
+        pending.addAll(list.map(getQualities));
+        if (finished) {
+          Future.wait(pending).then((_) {
+            if (mounted) setState(() => _isLoading = false);
+          });
+        }
+        return;
+      }
+
+      setState(() {
+        streamSources.addAll(list);
+        _isLoading = !finished;
+      });
+      if (finished && provider.previouslyUsedServer != null && userPreferences?.autoSelectPreviouslyUsedServer == true) {
+        final index = streamSources.indexWhere(
+          (element) => element.server == provider.previouslyUsedServer &&
+              element.quality == provider.previouslyUsedServerQuality,
         );
-      } catch (err) {
-        if (err is UnimplementedError) {
-          getStreams(provider, directElseBlock: true);
+        if (index >= 0) _navigateToPlayer(title, index);
+      }
+    }
+
+    try {
+      if (downloading) {
+        try {
+          await src.getDownloadSources(source, episode.episodeLink, onSources,
+              dub: provider.preferDubs, metadata: episode.metadata);
+          return;
+        } on UnimplementedError {
+          // Some providers only expose playback streams.
         }
       }
-    } else {
-      await src.getStreams(
-        widget.provider.selectedSource.identifier,
-        widget.provider.epLinks[widget.episodeIndex].episodeLink,
-        dub: provider.preferDubs,
-        metadata: provider.epLinks[widget.episodeIndex].metadata,
-        (list, finished) {
-          if (mounted)
-            setState(() {
-              streamSources = streamSources + list;
-              if (finished) {
-                _isLoading = (widget.type == ServerSheetType.download) ? true : false;
-
-                // we're checking for "_isLoading" since its on download mode if its still on loading.
-                // by doing this, we can just skip a equality check.
-                if (widget.provider.previouslyUsedServer != null &&
-                    userPreferences?.autoSelectPreviouslyUsedServer == true &&
-                    !_isLoading) {
-                  final autoSelected = streamSources.firstWhereOrNull(
-                    (element) =>
-                        element.server == widget.provider.previouslyUsedServer &&
-                        element.quality == widget.provider.previouslyUsedServerQuality,
-                  );
-                  if (autoSelected != null) {
-                    _navigateToPlayer(title, streamSources.indexOf(autoSelected));
-                  }
-                }
-              }
-              if (widget.type == ServerSheetType.download) {
-                list.forEach((element) async {
-                  // HLS master playlists and DASH manifests expand into multiple qualities
-                  if (StreamResolver.isExpandable(element)) {
-                    await getQualities(element);
-                  } else {
-                    qualities.add(
-                      DownloadStreamOptions(
-                        videoStream: QualityStream(quality: element.quality, url: element.url, resolution: "??"),
-                        audioStreams: const [],
-                        server: "${element.server}  ${element.backup ? "- backup" : ""}",
-                        subtitleUrl: element.subtitle,
-                        headers: element.customHeaders ?? {},
-                      ),
-                    );
-                  }
-                });
-                if (mounted)
-                  setState(() {
-                    _isLoading = false;
-                  });
-              }
-            });
-        },
-      );
+      await src.getStreams(source, episode.episodeLink, onSources,
+          dub: provider.preferDubs, metadata: episode.metadata);
+    } catch (error) {
+      Logs.app.log("Failed to fetch sources from $source: $error");
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -216,6 +189,7 @@ class ServerSelectionBottomSheetState extends State<ServerSelectionBottomSheet> 
 
   @override
   Widget build(BuildContext context) {
+    final hasRows = widget.type == ServerSheetType.download ? qualities.isNotEmpty : streamSources.isNotEmpty;
     return Container(
       padding: EdgeInsets.only(left: 20, right: 20, top: 10, bottom: MediaQuery.of(context).padding.bottom),
       width: double.infinity,
@@ -237,31 +211,25 @@ class ServerSelectionBottomSheetState extends State<ServerSelectionBottomSheet> 
               ],
             ),
           ),
-          _isLoading
-              ? SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (streamSources.isNotEmpty) _list(),
-                      Container(
-                        padding: EdgeInsets.only(bottom: 10),
-                        child: Center(child: CircularProgressIndicator(color: appTheme.accentColor)),
-                      ),
-                    ],
-                  ),
-                )
-              : streamSources.isNotEmpty
-              ? ConstrainedBox(
-                  constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height / 2),
-                  child: _list(),
-                )
-              : Container(
-                  height: 100,
-                  padding: EdgeInsets.only(bottom: 10, top: 20),
-                  child: Center(
-                    child: Text("Woah! empty list of servers!", style: TextStyle(fontFamily: "Rubik", fontSize: 18)),
-                  ),
-                ),
+          if (hasRows)
+            Flexible(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height / 2),
+                child: _list(),
+              ),
+            ),
+          if (_isLoading)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Center(child: CircularProgressIndicator(color: appTheme.accentColor)),
+            )
+          else if (!hasRows)
+            const SizedBox(
+              height: 100,
+              child: Center(
+                child: Text('No servers available.', style: TextStyle(fontFamily: 'Rubik', fontSize: 18)),
+              ),
+            ),
         ],
       ),
     );

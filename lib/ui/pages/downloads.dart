@@ -461,8 +461,8 @@ class _DownloadsPageState extends State<DownloadsPage> with TickerProviderStateM
               flex: 1,
               child: Container(
                 child: ValueListenableBuilder(
-                  valueListenable: item.progressNotifier,
-                  builder: (context, progress, child) => Column(
+                  valueListenable: item.statsNotifier,
+                  builder: (context, stats, child) => Column(
                     children: [
                       Padding(
                         padding: const EdgeInsets.only(bottom: 16),
@@ -472,13 +472,15 @@ class _DownloadsPageState extends State<DownloadsPage> with TickerProviderStateM
                               year2023: false,
                             ),
                             child: CircularProgressIndicator(
-                              value: item.progress / 100,
+                              value: stats.progress == null && status == DownloadStatus.downloading
+                                  ? null
+                                  : (stats.progress ?? 0) / 100,
                             ),
                           ),
                         ),
                       ),
                       Text(
-                        "$progress%",
+                        stats.progress == null ? '—' : '${stats.progress}%',
                         style: TextStyle(fontFamily: "NotoSans", fontWeight: FontWeight.bold),
                       )
                     ],
@@ -504,11 +506,13 @@ class _DownloadsPageState extends State<DownloadsPage> with TickerProviderStateM
                       overflow: TextOverflow.ellipsis,
                     ),
                     Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 5),
-                      child: Text(
-                        item.status.name,
-                        // + " • ?? MB",
-                        style: TextStyle(fontFamily: "Rubik", color: appTheme.textSubColor),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: ValueListenableBuilder(
+                        valueListenable: item.statsNotifier,
+                        builder: (context, stats, child) => Text(
+                          _transferLabel(status, stats),
+                          style: TextStyle(fontFamily: "Rubik", color: appTheme.textSubColor),
+                        ),
                       ),
                     ),
                     Container(
@@ -550,6 +554,29 @@ class _DownloadsPageState extends State<DownloadsPage> with TickerProviderStateM
         ),
       ),
     );
+  }
+
+  String _transferLabel(DownloadStatus status, DownloadStats stats) {
+    if (status != DownloadStatus.downloading) return status.name;
+    final speed = stats.bytesPerSecond;
+    final rate = speed < 1024
+        ? '${speed.round()} B/s'
+        : speed < 1024 * 1024
+            ? '${(speed / 1024).toStringAsFixed(1)} KB/s'
+            : '${(speed / (1024 * 1024)).toStringAsFixed(2)} MB/s';
+    final remaining = stats.secondsRemaining;
+    final received = _toMegs(stats.receivedBytes);
+    final size = stats.totalBytes == null
+        ? '$received MB received'
+        : '$received / ${_toMegs(stats.totalBytes!)} MB';
+    final eta = remaining == null ? '' : ' • ${_timeLeft(remaining)} left';
+    return 'Downloading • $rate\n$size$eta';
+  }
+
+  String _timeLeft(int seconds) {
+    if (seconds < 60) return '${seconds}s';
+    if (seconds < 3600) return '${seconds ~/ 60}m ${seconds % 60}s';
+    return '${seconds ~/ 3600}h ${seconds ~/ 60 % 60}m';
   }
 
   String _toMegs(int sizeInBytes) => (sizeInBytes / (1024 * 1024)).toStringAsFixed(1);

@@ -16,9 +16,7 @@ class MockDownloader extends BaseDownloader {
         await helper.makeDirectory(fileName: task.fileName, fileExtension: 'mp4', downloadPath: task.downloadPath);
 
     int progress = task.resumeFrom.clamp(0, 100);
-    if (progress > 0) {
-      updateProgress(progress, finalPath);
-    }
+    startProgress(finalPath, progress: progress);
 
     while (progress < 100) {
       if (status == DownloadStatus.cancelled) {
@@ -31,7 +29,7 @@ class MockDownloader extends BaseDownloader {
       }
 
       if (status == DownloadStatus.paused) {
-        setPausedStatus(progress, progress, finalPath);
+        setPausedStatus(progress, finalPath);
 
         completer = Completer<void>();
         try {
@@ -53,7 +51,7 @@ class MockDownloader extends BaseDownloader {
       await Future.delayed(const Duration(milliseconds: 120));
       progress += 2;
       if (progress > 100) progress = 100;
-      updateProgress(progress, finalPath);
+      updateProgress(progress);
     }
 
     final file = File(finalPath);

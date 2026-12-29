@@ -50,10 +50,16 @@ class VideoDownloader extends BaseDownloader {
       if (!(res.statusCode >= 200 && res.statusCode < 300)) {
         throw Exception("Received response with status code ${res.statusCode}");
       }
-      final totalSize = res.contentLength ?? -1;
-      int downloadedBytes = task.resumeFrom;
-      int lastProgress = 0;
-      int lastPrintedProgress = 0; // to reduce console logs.
+      if (task.resumeFrom > 0 && res.statusCode != HttpStatus.partialContent) {
+        await res.stream.listen(null).cancel();
+        await sink.close();
+        task.sendPort?.send(DownloadMessage(status: 'retry', id: task.id));
+        return;
+      }
+      // Content-Length on a range response only covers the remaining bytes.
+      final length = res.contentLength;
+      final totalSize = length == null || length <= 0 ? null : task.resumeFrom + length;
+      startProgress(filepath, received: task.resumeFrom, total: totalSize, progress: null);
 
       StreamSubscription<List<int>>? subscription;
 
@@ -74,15 +80,13 @@ class VideoDownloader extends BaseDownloader {
             }
             // Write the data since its already fetched!
             sink.add(chunk);
-            downloadedBytes += chunk.length;
-
-            final progress = (downloadedBytes / totalSize * 100).toInt();
+            recordBytes(chunk.length);
 
             // on pause command
             if (status == DownloadStatus.paused) {
               subscription?.pause();
 
-              setPausedStatus(progress, downloadedBytes, filepath);
+              setPausedStatus(receivedBytes, filepath);
 
               super.completer = Completer();
               try {
@@ -101,17 +105,6 @@ class VideoDownloader extends BaseDownloader {
                 subscription?.cancel();
                 task.sendPort?.send(DownloadMessage(status: 'isolate_timeout', id: task.id));
               }
-            }
-
-            // Only send progress every 2% to reduce isolate-to-main thread overhead
-            if (progress > lastProgress && progress - lastProgress >= 2) {
-              // just to reduce the logging from 100 to 10
-              if (progress >= lastPrintedProgress) {
-                print("[DOWNLOADER]<${task.id}> Progress: ${progress}%");
-                lastPrintedProgress += 10;
-              }
-              updateProgress(progress, filepath);
-              lastProgress = progress;
             }
           },
           onDone: () async {

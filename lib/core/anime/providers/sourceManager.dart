@@ -19,8 +19,7 @@ class SourceManager {
   static final SourceManager instance = SourceManager._();
 
   static final _undownloadableSources = [
-    //uses mpd which needs ffmpeg to download (makes the app bulky :< )
-    // "animeonsen",
+    // So goated at media parsing and remuxing!
   ];
 
   final List<ProviderDetails> inbuiltSources = [
@@ -28,7 +27,7 @@ class SourceManager {
     "AniZone",
     "Anikoto",
     "Animegg",
-    "AnimePahe",
+    // "AnimePahe",
   ]
       .map((e) => ProviderDetails(
           name: e,

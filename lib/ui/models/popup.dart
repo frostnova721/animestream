@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:animestream/core/app/runtimeDatas.dart';
 import 'package:flutter/material.dart';
 
 void showPopup({
@@ -17,7 +16,7 @@ void showPopup({
       context: context,
       useRootNavigator: false,
       builder: (ctx) => Dialog(
-        backgroundColor: backgroundColor ?? appTheme.modalSheetBackgroundColor,
+        backgroundColor: backgroundColor,
         child: builder(ctx),
       ),
     );
@@ -26,7 +25,7 @@ void showPopup({
     showModalBottomSheet(
         context: context,
         showDragHandle: showSheetHandle,
-        backgroundColor: backgroundColor ?? appTheme.modalSheetBackgroundColor,
+        backgroundColor: backgroundColor,
         useRootNavigator: false,
         isScrollControlled: isScrollControlledSheet,
         builder: builder);

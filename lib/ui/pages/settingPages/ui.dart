@@ -40,9 +40,11 @@ class _ThemeSettingState extends State<ThemeSetting> {
   }
 
   void readSettings() {
-    getTheme().then((value) => setState(() {
-          currentThemeId = value;
-        }));
+    getTheme().then(
+      (value) => setState(() {
+        currentThemeId = value;
+      }),
+    );
     AMOLEDBackgroundEnabled = currentUserSettings?.amoledBackground ?? false;
     navbarTranslucency = currentUserSettings?.navbarTranslucency ?? 0.6;
     darkMode = currentUserSettings?.darkMode ?? true;
@@ -90,45 +92,50 @@ class _ThemeSettingState extends State<ThemeSetting> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           ToggleItem(
-                              label: "Material Theme",
-                              value: materialTheme,
-                              description: "wallpaper dependent theme",
-                              onTapFunction: () async {
-                                //the package just wont work if <android 12!!!
-                                if (!isAboveAndroid12) return floatingSnackBar("Android 12 or greater is required");
-                                materialTheme = !materialTheme;
-                                await Settings().writeSettings(SettingsModel(materialTheme: materialTheme));
-                                setState(() {});
-                                if (materialTheme) {
-                                  return Provider.of<AppProvider>(context, listen: false).justRefresh();
-                                }
-                                final t =
-                                    availableThemes.where((themeItem) => themeItem.id == currentThemeId).toList()[0];
-                                Provider.of<AppProvider>(context, listen: false)
-                                    .applyTheme(darkMode ? t.theme : t.lightVariant);
-                              }),
+                            label: "Material Theme",
+                            value: materialTheme,
+                            description: "wallpaper dependent theme",
+                            onTapFunction: () async {
+                              //the package just wont work if <android 12!!!
+                              if (!isAboveAndroid12) return floatingSnackBar("Android 12 or greater is required");
+                              materialTheme = !materialTheme;
+                              await Settings().writeSettings(SettingsModel(materialTheme: materialTheme));
+                              setState(() {});
+                              if (materialTheme) {
+                                return Provider.of<AppProvider>(context, listen: false).justRefresh();
+                              }
+                              final t = availableThemes
+                                  .where((themeItem) => themeItem.id == currentThemeId)
+                                  .toList()[0];
+                              Provider.of<AppProvider>(
+                                context,
+                                listen: false,
+                              ).applyTheme(darkMode ? t.theme : t.lightVariant);
+                            },
+                          ),
                           _themes(),
                           Container(
                             padding: EdgeInsets.only(left: 20, right: 20, top: 10, bottom: 10),
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(
-                                  "Theme Mode",
-                                  style: textStyle(),
-                                ),
+                                Text("Theme Mode", style: textStyle()),
                                 SegmentedButton(
                                   segments: [
                                     ButtonSegment(
-                                        value: false,
-                                        icon: Icon(Icons.wb_sunny_rounded,
-                                            color: !darkMode ? appTheme.onAccent : appTheme.textMainColor)),
+                                      value: false,
+                                      icon: Icon(
+                                        Icons.wb_sunny_rounded,
+                                        color: !darkMode ? appTheme.onAccent : appTheme.textMainColor,
+                                      ),
+                                    ),
                                     ButtonSegment(
-                                        value: true,
-                                        icon: Icon(
-                                          Icons.nights_stay_rounded,
-                                          color: darkMode ? appTheme.onAccent : appTheme.accentColor,
-                                        ))
+                                      value: true,
+                                      icon: Icon(
+                                        Icons.nights_stay_rounded,
+                                        color: darkMode ? appTheme.onAccent : appTheme.accentColor,
+                                      ),
+                                    ),
                                   ],
                                   selected: {darkMode},
                                   multiSelectionEnabled: false,
@@ -174,13 +181,15 @@ class _ThemeSettingState extends State<ThemeSetting> {
                               appTheme = darkMode
                                   ? AnimeStreamTheme(
                                       accentColor: thm.theme.accentColor,
-                                      backgroundColor:
-                                          AMOLEDBackgroundEnabled ? Colors.black : thm.theme.backgroundColor,
+                                      backgroundColor: AMOLEDBackgroundEnabled
+                                          ? Colors.black
+                                          : thm.theme.backgroundColor,
                                       backgroundSubColor: thm.theme.backgroundSubColor,
                                       textMainColor: thm.theme.textMainColor,
                                       textSubColor: thm.theme.textSubColor,
                                       modalSheetBackgroundColor: thm.theme.modalSheetBackgroundColor,
-                                      onAccent: thm.theme.onAccent)
+                                      onAccent: thm.theme.onAccent,
+                                    )
                                   : thm.lightVariant;
                               // floatingSnackBar( "All set! restart the app to apply the theme");
                               // });
@@ -204,22 +213,23 @@ class _ThemeSettingState extends State<ThemeSetting> {
                           if (Platform.isAndroid && useOldNavbar)
                             Padding(
                               padding: EdgeInsets.only(top: 10, bottom: 10, left: 10, right: 10),
-                              child: _sliderItem("Navbar Transparency", navbarTranslucency,
-                                  min: 0,
-                                  max: 1,
-                                  description: "Transparency of the navbar",
-                                  onChangedFunction: (val) {
-                                    setState(() {
-                                      navbarTranslucency = val;
-                                    });
-                                  },
-                                  divisions: 10,
-                                  onDragEnd: (val) async {
-                                    await Settings().writeSettings(
-                                      SettingsModel(navbarTranslucency: navbarTranslucency),
-                                    );
-                                    Provider.of<AppProvider>(context, listen: false).justRefresh();
-                                  }),
+                              child: _sliderItem(
+                                "Navbar Transparency",
+                                navbarTranslucency,
+                                min: 0,
+                                max: 1,
+                                description: "Transparency of the navbar",
+                                onChangedFunction: (val) {
+                                  setState(() {
+                                    navbarTranslucency = val;
+                                  });
+                                },
+                                divisions: 10,
+                                onDragEnd: (val) async {
+                                  await Settings().writeSettings(SettingsModel(navbarTranslucency: navbarTranslucency));
+                                  Provider.of<AppProvider>(context, listen: false).justRefresh();
+                                },
+                              ),
                             ),
                         ],
                       )
@@ -249,15 +259,9 @@ class _ThemeSettingState extends State<ThemeSetting> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              label,
-              style: textStyle(),
-            ),
+            Text(label, style: textStyle()),
             if (description != null)
-              Text(
-                description,
-                style: textStyle().copyWith(color: appTheme.textSubColor, fontSize: 12),
-              ),
+              Text(description, style: textStyle().copyWith(color: appTheme.textSubColor, fontSize: 12)),
             Padding(
               padding: const EdgeInsets.only(top: 30),
               child: CustomSlider(
@@ -280,63 +284,50 @@ class _ThemeSettingState extends State<ThemeSetting> {
     return ClickableItem(
       label: "Themes",
       description: "Change your themes",
-      suffixIcon: Icon(
-        Icons.keyboard_arrow_down_rounded,
-        color: appTheme.textMainColor,
-      ),
+      suffixIcon: Icon(Icons.keyboard_arrow_down_rounded, color: appTheme.textMainColor),
       onTap: () {
         showPopup(
           context: context,
           isScrollControlledSheet: true,
           showSheetHandle: true,
-          builder: (BuildContext context) => Container(
-            width: Platform.isWindows ? MediaQuery.sizeOf(context).width / 3 : null,
-            padding: EdgeInsets.only(
-              top: 12,
-              left: 20,
-              right: 20,
-              bottom: 12,
-            ),
-            margin: EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(left: 10, bottom: 20),
-                  child: Text(
-                    "Select Theme",
-                    style: textStyle().copyWith(
-                      fontSize: 23,
+          builder: (BuildContext context) {
+            final themes = availableThemes;
+            return Container(
+              width: Platform.isWindows ? MediaQuery.sizeOf(context).width / 3 : null,
+              padding: EdgeInsets.only(top: 12, left: 20, right: 20, bottom: 12),
+              margin: EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(left: 10, bottom: 20),
+                    child: Text("Select Theme", style: textStyle().copyWith(fontSize: 23)),
+                  ),
+                  Container(
+                    height: MediaQuery.of(context).orientation == Orientation.landscape
+                        ? MediaQuery.of(context).size.height / 2
+                        : MediaQuery.of(context).size.height / 3 + 120,
+                    child: ListView.builder(
+                      padding: EdgeInsets.zero,
+                      shrinkWrap: true,
+                      itemCount: themes.length,
+                      itemBuilder: (context, index) {
+                        return _themeItem(themes[index].name, themes[index], context);
+                      },
                     ),
                   ),
-                ),
-                Container(
-                  height: MediaQuery.of(context).orientation == Orientation.landscape
-                      ? MediaQuery.of(context).size.height / 2
-                      : MediaQuery.of(context).size.height / 3 + 120,
-                  child: ListView.builder(
-                    padding: EdgeInsets.zero,
-                    shrinkWrap: true,
-                    itemCount: availableThemes.length,
-                    itemBuilder: (context, index) {
-                      return _themeItem(availableThemes[index].name, availableThemes[index], context);
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
+                ],
+              ),
+            );
+          },
         );
       },
     );
   }
 
   Container item({required Widget child}) {
-    return Container(
-      padding: EdgeInsets.only(top: 15, bottom: 15),
-      child: child,
-    );
+    return Container(padding: EdgeInsets.only(top: 15, bottom: 15), child: child);
   }
 
   Widget _themeItem(String name, ThemeItem theme, context) {
@@ -347,10 +338,7 @@ class _ThemeSettingState extends State<ThemeSetting> {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(15),
         color: isSelected ? appTheme.accentColor.withAlpha(150) : appTheme.backgroundSubColor,
-        border: Border.all(
-          color: isSelected ? theme.theme.accentColor : Colors.transparent,
-          width: 2,
-        ),
+        border: Border.all(color: isSelected ? theme.theme.accentColor : Colors.transparent, width: 2),
       ),
       duration: Duration(milliseconds: 200),
       height: 60,
@@ -383,7 +371,7 @@ class _ThemeSettingState extends State<ThemeSetting> {
                     borderRadius: BorderRadius.circular(10),
                     color: theme.theme.accentColor,
                   ),
-                )
+                ),
               ],
             ),
           ),

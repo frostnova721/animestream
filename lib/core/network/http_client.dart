@@ -10,9 +10,7 @@ import 'package:animestream/core/network/caching/domain/cache_entry.dart';
 import 'package:animestream/core/network/http_response.dart';
 
 class HTTP {
-  HTTP._internal({CacheManager? cacheManager})
-      : _client = HttpClient(),
-        _cache = cacheManager ?? CacheManager();
+  HTTP._internal({CacheManager? cacheManager}) : _client = HttpClient(), _cache = cacheManager ?? CacheManager();
 
   static HTTP? _instance;
 
@@ -90,10 +88,7 @@ class HTTP {
 
     if (AppValues.defaultClientUserAgent.isNotEmpty &&
         !(headers?.keys.any((k) => k.toLowerCase() == 'user-agent') ?? false)) {
-      req.headers.set(
-        HttpHeaders.userAgentHeader,
-        AppValues.defaultClientUserAgent,
-      );
+      req.headers.set(HttpHeaders.userAgentHeader, AppValues.defaultClientUserAgent);
     }
 
     headers?.forEach(req.headers.set);
@@ -103,11 +98,7 @@ class HTTP {
       final contentType = contentTypeEntry?.value.toLowerCase() ?? '';
 
       if (contentType.contains('application/x-www-form-urlencoded') && body is Map) {
-        final queryStr = Uri(
-          queryParameters: body.map(
-            (k, v) => MapEntry(k.toString(), v.toString()),
-          ),
-        ).query;
+        final queryStr = Uri(queryParameters: body.map((k, v) => MapEntry(k.toString(), v.toString()))).query;
         req.write(queryStr);
       } else {
         if (contentTypeEntry == null) {
@@ -118,15 +109,14 @@ class HTTP {
     }
 
     final res = await req.close().timeout(
-          const Duration(seconds: 30),
-          onTimeout: () => throw HttpException('Request timeout'),
-        );
+      const Duration(seconds: 30),
+      onTimeout: () => throw HttpException('Request timeout'),
+    );
 
     final bytes = (await res.fold<BytesBuilder>(
       BytesBuilder(copy: false),
       (builder, chunk) => builder..add(chunk),
-    ))
-        .takeBytes();
+    )).takeBytes();
     final resBody = utf8.decode(bytes, allowMalformed: true);
 
     final responseHeaders = <String, String>{};
@@ -170,13 +160,7 @@ class HTTP {
     Map<String, String>? queryParameters,
     Duration? cacheDuration = Duration.zero,
   }) {
-    return _request(
-      'GET',
-      url,
-      headers: headers,
-      queryParameters: queryParameters,
-      cacheDuration: cacheDuration,
-    );
+    return _request('GET', url, headers: headers, queryParameters: queryParameters, cacheDuration: cacheDuration);
   }
 
   Future<HttpResponse> post(
@@ -202,13 +186,7 @@ class HTTP {
     Map<String, String>? queryParameters,
     Object? body,
   }) {
-    return _request(
-      'PUT',
-      url,
-      headers: headers,
-      body: body,
-      queryParameters: queryParameters,
-    );
+    return _request('PUT', url, headers: headers, body: body, queryParameters: queryParameters);
   }
 
   Future<HttpResponse> patch(
@@ -217,39 +195,15 @@ class HTTP {
     Map<String, String>? queryParameters,
     Object? body,
   }) {
-    return _request(
-      'PATCH',
-      url,
-      headers: headers,
-      body: body,
-      queryParameters: queryParameters,
-    );
+    return _request('PATCH', url, headers: headers, body: body, queryParameters: queryParameters);
   }
 
-  Future<HttpResponse> delete(
-    Object url, {
-    Map<String, String>? headers,
-    Map<String, String>? queryParameters,
-  }) {
-    return _request(
-      'DELETE',
-      url,
-      headers: headers,
-      queryParameters: queryParameters,
-    );
+  Future<HttpResponse> delete(Object url, {Map<String, String>? headers, Map<String, String>? queryParameters}) {
+    return _request('DELETE', url, headers: headers, queryParameters: queryParameters);
   }
 
-  Future<HttpResponse> head(
-    Object url, {
-    Map<String, String>? headers,
-    Map<String, String>? queryParameters,
-  }) {
-    return _request(
-      'HEAD',
-      url,
-      headers: headers,
-      queryParameters: queryParameters,
-    );
+  Future<HttpResponse> head(Object url, {Map<String, String>? headers, Map<String, String>? queryParameters}) {
+    return _request('HEAD', url, headers: headers, queryParameters: queryParameters);
   }
 
   void close() {}
@@ -270,13 +224,7 @@ Future<HttpResponse> get(
   Map<String, String>? headers,
   Map<String, String>? queryParameters,
   Duration? cacheDuration = Duration.zero,
-}) =>
-    httpClient.get(
-      url,
-      headers: headers,
-      queryParameters: queryParameters,
-      cacheDuration: cacheDuration,
-    );
+}) => httpClient.get(url, headers: headers, queryParameters: queryParameters, cacheDuration: cacheDuration);
 
 Future<HttpResponse> post(
   Object url, {
@@ -285,58 +233,24 @@ Future<HttpResponse> post(
   Object? body,
   Duration? cacheDuration,
 }) =>
-    httpClient.post(
-      url,
-      headers: headers,
-      queryParameters: queryParameters,
-      body: body,
-      cacheDuration: cacheDuration,
-    );
+    httpClient.post(url, headers: headers, queryParameters: queryParameters, body: body, cacheDuration: cacheDuration);
 
 Future<HttpResponse> put(
   Object url, {
   Map<String, String>? headers,
   Map<String, String>? queryParameters,
   Object? body,
-}) =>
-    httpClient.put(
-      url,
-      headers: headers,
-      queryParameters: queryParameters,
-      body: body,
-    );
+}) => httpClient.put(url, headers: headers, queryParameters: queryParameters, body: body);
 
 Future<HttpResponse> patch(
   Object url, {
   Map<String, String>? headers,
   Map<String, String>? queryParameters,
   Object? body,
-}) =>
-    httpClient.patch(
-      url,
-      headers: headers,
-      queryParameters: queryParameters,
-      body: body,
-    );
+}) => httpClient.patch(url, headers: headers, queryParameters: queryParameters, body: body);
 
-Future<HttpResponse> delete(
-  Object url, {
-  Map<String, String>? headers,
-  Map<String, String>? queryParameters,
-}) =>
-    httpClient.delete(
-      url,
-      headers: headers,
-      queryParameters: queryParameters,
-    );
+Future<HttpResponse> delete(Object url, {Map<String, String>? headers, Map<String, String>? queryParameters}) =>
+    httpClient.delete(url, headers: headers, queryParameters: queryParameters);
 
-Future<HttpResponse> head(
-  Object url, {
-  Map<String, String>? headers,
-  Map<String, String>? queryParameters,
-}) =>
-    httpClient.head(
-      url,
-      headers: headers,
-      queryParameters: queryParameters,
-    );
+Future<HttpResponse> head(Object url, {Map<String, String>? headers, Map<String, String>? queryParameters}) =>
+    httpClient.head(url, headers: headers, queryParameters: queryParameters);

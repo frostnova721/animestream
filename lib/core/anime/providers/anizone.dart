@@ -5,7 +5,7 @@ import 'package:html/parser.dart';
 import 'package:animestream/core/network/network.dart';
 
 class AniZone extends AnimeProvider {
-  final baseUrl = "https://anizone.to";
+  final baseUrl = "https://anizone.st";
 
   @override
   Future<List<Map<String, String?>>> search(String query) async {

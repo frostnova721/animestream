@@ -251,11 +251,47 @@ jobs:
           cd build/linux/x64/release
           zip -r ../../../linux.zip bundle/
 
+      - name: Create AppImage
+        shell: bash
+        run: |
+          APPDIR=build/linux/x64/release/AppDir
+          rm -rf "$APPDIR"
+          mkdir -p "$APPDIR"
+
+          cp -a build/linux/x64/release/bundle/. "$APPDIR/"
+          cp linux/packaging/animestream.desktop "$APPDIR/animestream.desktop"
+          cp lib/assets/icons/logo.png "$APPDIR/animestream.png"
+          ln -sf animestream.png "$APPDIR/.DirIcon"
+          mkdir -p "$APPDIR/usr/share/icons/hicolor/256x256/apps"
+          if command -v magick >/dev/null 2>&1; then
+            magick lib/assets/icons/logo.png -resize 256x256 "$APPDIR/usr/share/icons/hicolor/256x256/apps/animestream.png"
+          elif command -v convert >/dev/null 2>&1; then
+            convert lib/assets/icons/logo.png -resize 256x256 "$APPDIR/usr/share/icons/hicolor/256x256/apps/animestream.png"
+          else
+            cp lib/assets/icons/logo.png "$APPDIR/usr/share/icons/hicolor/256x256/apps/animestream.png"
+          fi
+
+          cat > "$APPDIR/AppRun" <<'EOF'
+          #!/bin/sh
+          HERE="$(dirname "$(readlink -f "$0")")"
+          exec "$HERE/animestream" "$@"
+          EOF
+          chmod +x "$APPDIR/AppRun" "$APPDIR/animestream"
+
+          curl -fSL --retry 3 \
+            "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage" \
+            -o /tmp/appimagetool
+          chmod +x /tmp/appimagetool
+
+          ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 /tmp/appimagetool "$APPDIR" build/animestream-x86_64.AppImage
+
       - name: Upload Linux artifacts
         uses: actions/upload-artifact@v4
         with:
           name: linux-builds
-          path: build/linux.zip
+          path: |
+            build/linux.zip
+            build/animestream-x86_64.AppImage
           if-no-files-found: error
           retention-days: 30
 
@@ -395,7 +431,7 @@ jobs:
         run: |
           mkdir release-files
           find artifacts -type f \
-            \( -name "*.apk" -o -name "*.deb" -o -name "*.rpm" -o -name "*.zip" -o -name "*.exe" -o -name "*.flatpak" \) \
+            \( -name "*.apk" -o -name "*.deb" -o -name "*.rpm" -o -name "*.zip" -o -name "*.exe" -o -name "*.flatpak" -o -name "*.AppImage" \) \
             -exec cp {} release-files/ \;
 
           echo "Release files:"

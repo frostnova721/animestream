@@ -67,10 +67,10 @@ class _WatchState extends State<Watch> with WidgetsBindingObserver, RouteAware {
     super.didChangeAppLifecycleState(state);
 
     // only android and ios has the 'paused' state
-    if (state == (Platform.isWindows ? AppLifecycleState.inactive : AppLifecycleState.hidden) &&
-        (currentUserSettings?.enablePipOnMinimize ?? false)) {
+    // if (state == (Platform.isWindows ? AppLifecycleState.inactive : AppLifecycleState.hidden) &&
+        // (currentUserSettings?.enablePipOnMinimize ?? false)) {
       // context.read<PlayerProvider>().setPip(true);
-    }
+    // }
     // else if (state == AppLifecycleState.resumed) {
     // context.read<PlayerProvider>().setPip(false);
     // setWatchMode();
@@ -419,6 +419,7 @@ class _WatchState extends State<Watch> with WidgetsBindingObserver, RouteAware {
                     Center(child: Text(openError, style: const TextStyle(color: Colors.white))),
                   if (showSubs && currentStream.subtitle != null)
                     SubViewer(
+                      key: ValueKey('${currentStream.subtitle}|${currentStream.subtitleFormat}'),
                       controller: controller,
                       format: SubtitleFormat.fromName(currentStream.subtitleFormat ?? SubtitleFormat.ASS.name),
                       subtitleSource: currentStream.subtitle!,

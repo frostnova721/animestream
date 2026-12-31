@@ -49,6 +49,7 @@ class PlayerProvider extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+
     if (Platform.isAndroid) {
       _channel.setMethodCallHandler(null);
       setAutoPip(false);
@@ -131,6 +132,10 @@ class PlayerProvider extends ChangeNotifier {
       seekTime = _controller.position ?? 0;
       await _controller.pause();
       if (stale()) return;
+    } else if (_controller.isPlaying ?? false) {
+      // Pause old player
+      await _controller.pause();
+      if (stale()) return;
     }
 
     final targetEpIndex = episodeIndex ?? dataProvider.state.currentEpIndex;
@@ -209,10 +214,14 @@ class PlayerProvider extends ChangeNotifier {
     }
     if (seekTime != null && seekTime > 0) await _controller.seekTo(Duration(milliseconds: seekTime));
     if (stale()) return;
-    if (_controller is FvpWrapper) {
-      Logs.player.log('[Startup] Play at ${startup.elapsedMilliseconds}ms, resume=${seekTime ?? 0}ms');
+    
+    if (!(_controller.isPlaying ?? false)) {
       await _controller.play();
     }
+
+    // Auto show subs if available
+    toggleSubs(action: stream.subtitle != null);
+    handleWakelock();
   }
 
   /// Fast forward / Seek n seconds

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=animestream
+Comment=Stream and download anime
+Exec=animestream
+Icon=animestream
+Terminal=false
+Type=Application
+Categories=AudioVideo;Video;Player;
+StartupWMClass=com.example.animestream

@@ -1,9 +1,8 @@
-# V1.4.8-Beta2
+# V1.4.8 Changelogs
 
 ## Whats New
 
-- Dub support for a source
-- Added retry option for failed downloads
+- Eira lang based Provider Plugins (Provins)
 
 ## Fixes
 

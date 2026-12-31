@@ -47,7 +47,7 @@ installer_menu() {
     fi
     if [[ -z $tag && -z $bundle ]]; then
         while :; do
-            printf '\n  Install source\n  --------------------------------\n  1) Latest stable release (default)\n  2) Specific release tag\n  3) Local ZIP or bundle directory\n  q) Quit\n\n' >&8
+            printf '\n  Install source\n  --------------------------------\n  1) Latest stable release (default)\n  2) Specific release tag\n  3) Local ZIP, AppImage, or bundle directory\n  q) Quit\n\n' >&8
             prompt 'Choose a source [1]: '
             choice=$answer
             case "$choice" in
@@ -64,7 +64,7 @@ installer_menu() {
                         bundle=$answer
                         break
                     fi
-                    printf 'Enter an existing ZIP file or bundle directory.\n' >&8 ;;
+                    printf 'Enter an existing ZIP, AppImage, or bundle directory.\n' >&8 ;;
                 q|Q) printf 'Cancelled.\n' >&8; exit 0 ;;
                 *) printf 'Please choose one of the listed options.\n' >&8 ;;
             esac
@@ -188,36 +188,63 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 version='local bundle'
 if [[ -z $bundle ]]; then
-    [[ $(uname -m) == x86_64 ]] || die 'Published linux.zip is x64 only; use --bundle with a native build'
+    [[ $(uname -m) == x86_64 ]] || die 'Published Linux releases are x64 only; use --bundle with a native build'
     for tool in curl jq; do command -v "$tool" >/dev/null || die "Install $tool first"; done
     endpoint=latest
     [[ -z $tag ]] || endpoint="tags/$(jq -rn --arg tag "$tag" '$tag|@uri')"
     curl --fail --location --silent --show-error --connect-timeout 30 --max-time 120 \
         "https://api.github.com/repos/frostnova721/animestream/releases/$endpoint" >"$temporary/release.json"
-    url=$(jq -er '[.assets[] | select(.name == "linux.zip")] | if length == 1 then .[0].browser_download_url else error("Release must have one linux.zip asset") end' "$temporary/release.json")
+    asset_info=$(jq -er '
+        ([.assets[] | select(.name == "linux.zip")]) as $zip |
+        ([.assets[] | select(.name == "animestream-x86_64.AppImage")]) as $appimage |
+        if ($zip | length) > 1 or ($appimage | length) > 1 then error("Release has duplicate Linux assets")
+        elif ($zip | length) == 1 then "zip\t\($zip[0].browser_download_url)"
+        elif ($appimage | length) == 1 then "appimage\t\($appimage[0].browser_download_url)"
+        else error("Release has no linux.zip or animestream-x86_64.AppImage asset")
+        end
+    ' "$temporary/release.json")
+    asset_kind=${asset_info%%$'\t'*}
+    url=${asset_info#*$'\t'}
     version=$(jq -er '.tag_name' "$temporary/release.json")
-    printf 'Downloading %s...\n' "$version"
+    printf 'Downloading %s (%s)...\n' "$version" "$asset_kind"
+    if [[ $asset_kind == appimage ]]; then
+        archive=$temporary/animestream-x86_64.AppImage
+    else
+        archive=$temporary/linux.zip
+    fi
     curl --fail --location --show-error --connect-timeout 30 --max-time 1800 --proto '=https' --proto-redir '=https' \
-        --output "$temporary/linux.zip" "$url"
-    bundle=$temporary/linux.zip
+        --output "$archive" "$url"
+    bundle=$archive
 fi
 if [[ ! -d $bundle ]]; then
     [[ -f $bundle ]] || die "Bundle not found: $bundle"
-    for tool in unzip zipinfo; do command -v "$tool" >/dev/null || die "Install unzip (including zipinfo) first"; done
-    # Inspect paths and entry types before extraction; reject links and special files.
-    zipinfo -1 "$bundle" >"$temporary/paths"
-    while IFS= read -r entry; do
-        case "/$entry/" in
-            //*|*/../*|*\\*) die "Unsafe archive path: $entry" ;;
-        esac
-    done <"$temporary/paths"
-    zipinfo -l "$bundle" >"$temporary/entries"
-    if LC_ALL=C awk 'length($1) == 10 && $2 ~ /^[0-9]+\.[0-9]+$/ && $1 !~ /^[-d]/ {bad=1} END {exit !bad}' "$temporary/entries"; then
-        die 'Archive contains links or special files'
+    if [[ $bundle == *.AppImage || $bundle == *.appimage ]]; then
+        header=$(od -An -tx1 -N4 -- "$bundle" | tr -d ' \n')
+        [[ $header == 7f454c46 ]] || die 'AppImage must be an ELF executable'
+        appimage_copy=$temporary/animestream.AppImage
+        cp -- "$bundle" "$appimage_copy"
+        chmod 700 -- "$appimage_copy"
+        mkdir -- "$temporary/extracted"
+        (cd "$temporary/extracted" && "$appimage_copy" --appimage-extract >/dev/null)
+        [[ -d $temporary/extracted/squashfs-root ]] || die 'Failed to extract AppImage'
+        bundle=$temporary/extracted/squashfs-root
+    else
+        for tool in unzip zipinfo; do command -v "$tool" >/dev/null || die "Install unzip (including zipinfo) first"; done
+        # Inspect paths and entry types before extraction; reject links and special files.
+        zipinfo -1 "$bundle" >"$temporary/paths"
+        while IFS= read -r entry; do
+            case "/$entry/" in
+                //*|*/../*|*\\*) die "Unsafe archive path: $entry" ;;
+            esac
+        done <"$temporary/paths"
+        zipinfo -l "$bundle" >"$temporary/entries"
+        if LC_ALL=C awk 'length($1) == 10 && $2 ~ /^[0-9]+\.[0-9]+$/ && $1 !~ /^[-d]/ {bad=1} END {exit !bad}' "$temporary/entries"; then
+            die 'Archive contains links or special files'
+        fi
+        mkdir -- "$temporary/extracted"
+        unzip -q "$bundle" -d "$temporary/extracted"
+        bundle=$temporary/extracted
     fi
-    mkdir -- "$temporary/extracted"
-    unzip -q "$bundle" -d "$temporary/extracted"
-    bundle=$temporary/extracted
 fi
 [[ ! -d $bundle/bundle ]] || bundle=$bundle/bundle
 for file in animestream lib/libflutter_linux_gtk.so data/icudtl.dat; do
@@ -249,13 +276,16 @@ command_path=${command_path//\`/\\\`}
 command_path=${command_path//\$/\\\$}
 command_path=${command_path//%/%%}
 icon=applications-multimedia
-icon_relative=data/flutter_assets/lib/assets/icons/logo_foreground.png
-[[ ! -f $generation/$icon_relative ]] || icon=$current/$icon_relative
+if [[ -f $generation/animestream.png ]]; then
+    icon=$current/animestream.png
+elif [[ -f $generation/data/flutter_assets/lib/assets/icons/logo_foreground.png ]]; then
+    icon=$current/data/flutter_assets/lib/assets/icons/logo_foreground.png
+fi
 desktop_pending=$(mktemp "${desktop}.XXXXXXXX")
 {
     printf '[Desktop Entry]\nType=Application\nName=animestream\nComment=Stream and download anime\n'
     printf 'Exec="%s"\nIcon=%s\n' "$(desktop_value "$command_path")" "$(desktop_value "$icon")"
-    printf 'Terminal=false\nCategories=AudioVideo;Video;\n'
+    printf 'Terminal=false\nCategories=AudioVideo;Video;Player;\nStartupWMClass=com.example.animestream\n'
 } >"$desktop_pending"
 chmod 644 -- "$desktop_pending"
 [[ ! -e $root/current.new && ! -L $root/current.new ]] || die 'Unexpected current.new entry; inspect the installation directory'

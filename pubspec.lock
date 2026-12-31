@@ -92,9 +92,11 @@ packages:
   better_player:
     dependency: "direct main"
     description:
-      path: "../../betterplayer"
-      relative: true
-    source: path
+      path: "."
+      ref: HEAD
+      resolved-ref: "233f3bbbf55cebb918cf01cab7db6da9c4884d71"
+      url: "https://github.com/frostnova721/betterplayer.git"
+    source: git
     version: "1.0.0"
   boolean_selector:
     dependency: transitive

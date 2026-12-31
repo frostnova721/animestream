@@ -80,7 +80,13 @@ class PlayerProvider extends ChangeNotifier {
     1.5,
     1.75,
     2,
-    if ((currentUserSettings?.enableSuperSpeeds ?? false) && !Platform.isWindows) ...[4, 5, 8, 10],
+    if ((currentUserSettings?.enableSuperSpeeds ?? false) &&
+        !Platform.isWindows) ...[
+      4,
+      5,
+      8,
+      10,
+    ],
   ];
 
   int _request = 0;
@@ -112,7 +118,10 @@ class PlayerProvider extends ChangeNotifier {
     } catch (error) {
       if (_disposed || request != _request) return;
       Logs.player.log('Playback failed (${error.runtimeType})');
-      _openError = offline ? 'Unable to open this file.' : 'Unable to play this video. Try another source.';
+      Logs.player.log(error.toString());
+      _openError = offline
+          ? 'Unable to open this file.'
+          : 'Unable to play this video. Try another source.';
       notifyListeners();
     }
   }
@@ -130,10 +139,6 @@ class PlayerProvider extends ChangeNotifier {
     int? seekTime;
     if (preserveProgress) {
       seekTime = _controller.position ?? 0;
-      await _controller.pause();
-      if (stale()) return;
-    } else if (_controller.isPlaying ?? false) {
-      // Pause old player
       await _controller.pause();
       if (stale()) return;
     }
@@ -155,21 +160,36 @@ class PlayerProvider extends ChangeNotifier {
 
     final startup = Stopwatch()..start();
     Future<void> preparePlayer() async {
-      await _controller.initiateVideo(stream.url, headers: stream.customHeaders, offline: offline);
-      Logs.player.log('[Startup] Player initialized at ${startup.elapsedMilliseconds}ms');
+      await _controller.initiateVideo(
+        stream.url,
+        headers: stream.customHeaders,
+        offline: offline,
+      );
+      Logs.player.log(
+        '[Startup] Player initialized at ${startup.elapsedMilliseconds}ms',
+      );
     }
 
     if (offline) {
       dataProvider.update(
         dataProvider.state.copyWith(
-          qualities: [QualityStream(url: stream.url, resolution: "default", quality: stream.quality)],
+          qualities: [
+            QualityStream(
+              url: stream.url,
+              resolution: "default",
+              quality: stream.quality,
+            ),
+          ],
         ),
       );
       await preparePlayer();
     } else if (_controller is BetterPlayerWrapper) {
       await preparePlayer();
       if (stale()) return;
-      final qualities = await _controller.getQualities(stream.url, stream.quality);
+      final qualities = await _controller.getQualities(
+        stream.url,
+        stream.quality,
+      );
       if (stale()) return;
       dataProvider.update(dataProvider.state.copyWith(qualities: qualities));
     } else if (_controller is FvpWrapper) {
@@ -177,7 +197,9 @@ class PlayerProvider extends ChangeNotifier {
       await Future.wait([
         preparePlayer(),
         dataProvider.extractCurrentStreamQualities().then((_) {
-          Logs.player.log('[Startup] Qualities ready at ${startup.elapsedMilliseconds}ms');
+          Logs.player.log(
+            '[Startup] Qualities ready at ${startup.elapsedMilliseconds}ms',
+          );
         }),
       ]);
     } else {
@@ -197,24 +219,33 @@ class PlayerProvider extends ChangeNotifier {
     }
 
     // get aniskip timestamps
-    if (!offline) dataProvider.getSkipTimesForCurrentEpisode(videoDuration: (controller.duration ?? 0).toDouble());
+    if (!offline)
+      dataProvider.getSkipTimesForCurrentEpisode(
+        videoDuration: (controller.duration ?? 0).toDouble(),
+      );
 
     final audioTracks = await _controller.getAudioTracks();
     if (stale()) return;
     dataProvider.updateAudioTracks(audioTracks);
     if (audioTracks.isNotEmpty) {
       // apply dub if possible
-      final dubTrack = stream.dub || dataProvider.preferDubs ? audioTracks.firstWhereOrNull((t) => t.isEnglish) : null;
+      final dubTrack = stream.dub || dataProvider.preferDubs
+          ? audioTracks.firstWhereOrNull((t) => t.isEnglish)
+          : null;
       final prevAudioTrack = dataProvider.state.currentAudioTrack;
-      final preferred = audioTracks.firstWhereOrNull((it) => it.language == prevAudioTrack.language);
+      final preferred = audioTracks.firstWhereOrNull(
+        (it) => it.language == prevAudioTrack.language,
+      );
       final selected = dubTrack ?? preferred ?? audioTracks.first;
-      if (audioTracks.length > 1 || Platform.isAndroid) await _controller.setAudioTrack(selected);
+      if (audioTracks.length > 1 || Platform.isAndroid)
+        await _controller.setAudioTrack(selected);
       if (stale()) return;
       dataProvider.updateCurrentAudioTrack(selected);
     }
-    if (seekTime != null && seekTime > 0) await _controller.seekTo(Duration(milliseconds: seekTime));
+    if (seekTime != null && seekTime > 0)
+      await _controller.seekTo(Duration(milliseconds: seekTime));
     if (stale()) return;
-    
+
     if (!(_controller.isPlaying ?? false)) {
       await _controller.play();
     }
@@ -232,9 +263,13 @@ class PlayerProvider extends ChangeNotifier {
     if (currentPosition + seekDuration <= 0) {
       await _controller.seekTo(Duration.zero);
     } else if (currentPosition + seekDuration >= duration) {
-      await _controller.seekTo(Duration(milliseconds: _controller.duration! - 500));
+      await _controller.seekTo(
+        Duration(milliseconds: _controller.duration! - 500),
+      );
     } else {
-      await _controller.seekTo(Duration(seconds: currentPosition + seekDuration));
+      await _controller.seekTo(
+        Duration(seconds: currentPosition + seekDuration),
+      );
     }
   }
 
@@ -317,7 +352,9 @@ class PlayerProvider extends ChangeNotifier {
 
   void setAutoPip(bool val) {
     if (!Platform.isAndroid) return;
-    _channel.invokeMethod("setAutoPip", {"enabled": val && (currentUserSettings?.enablePipOnMinimize ?? false)});
+    _channel.invokeMethod("setAutoPip", {
+      "enabled": val && (currentUserSettings?.enablePipOnMinimize ?? false),
+    });
   }
 
   void _initPip() {
@@ -332,7 +369,9 @@ class PlayerProvider extends ChangeNotifier {
         case "pipAction":
           switch (call.arguments) {
             case "playPause":
-              (_controller.isPlaying ?? false) ? controller.pause() : controller.play();
+              (_controller.isPlaying ?? false)
+                  ? controller.pause()
+                  : controller.play();
             case "forward":
               fastForward(skip);
             case "rewind":
@@ -352,7 +391,10 @@ class PlayerProvider extends ChangeNotifier {
     Future.delayed(Duration(milliseconds: 250), () {
       if (_disposed) return;
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-      SystemChrome.setPreferredOrientations([DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
+      SystemChrome.setPreferredOrientations([
+        DeviceOrientation.landscapeLeft,
+        DeviceOrientation.landscapeRight,
+      ]);
       handleWakelock();
     });
   }
@@ -392,14 +434,20 @@ class PlayerProvider extends ChangeNotifier {
   /// Plays an episode from preloaded episode from the data provider
   void playPreloadedEpisode(PlayerDataProvider dataProvider) async {
     //just return if episode ended and next video is being loaded or the episode is the last one
-    if (dataProvider.state.currentEpIndex + 1 >= dataProvider.epLinks.length /* add autonext */ ) {
+    if (dataProvider.state.currentEpIndex + 1 >=
+        dataProvider.epLinks.length /* add autonext */ ) {
       return;
     }
     // calledAutoNext = true;
     if (dataProvider.state.preloadedSources.isNotEmpty) {
       //try to get the preferred source otherwise use the first source from the list
-      List<VideoStream> preferredServerLink = dataProvider.state.preloadedSources
-          .where((source) => source.server == dataProvider.state.currentStream.server)
+      List<VideoStream> preferredServerLink = dataProvider
+          .state
+          .preloadedSources
+          .where(
+            (source) =>
+                source.server == dataProvider.state.currentStream.server,
+          )
           .toList();
 
       // print("${preferredServerLink}");
@@ -410,7 +458,9 @@ class PlayerProvider extends ChangeNotifier {
           ? (preferredServerLink.firstWhereOrNull(
                   (e) =>
                       e.quality.replaceAll(sizeRegex, "").trim() ==
-                      dataProvider.state.currentStream.quality.replaceAll(sizeRegex, "").trim(),
+                      dataProvider.state.currentStream.quality
+                          .replaceAll(sizeRegex, "")
+                          .trim(),
                 ) ??
                 preferredServerLink[0]) // pick the most matching one as previous one
           : dataProvider.state.preloadedSources[0];
@@ -427,7 +477,12 @@ class PlayerProvider extends ChangeNotifier {
         ),
       );
 
-      await playVideo(stream: src, dataProvider: dataProvider, episodeIndex: newEpIndex, preserveProgress: false);
+      await playVideo(
+        stream: src,
+        dataProvider: dataProvider,
+        episodeIndex: newEpIndex,
+        preserveProgress: false,
+      );
     } else {
       Logs.player.log("No preloaded sources found!");
     }
@@ -446,7 +501,10 @@ class PlayerProvider extends ChangeNotifier {
     if (_wasMaximized) {
       await windowManager.maximize();
     }
-    Provider.of<AppProvider>(AppWrapper.navKey.currentContext!, listen: false).showTitleBar = false;
+    Provider.of<AppProvider>(
+      AppWrapper.navKey.currentContext!,
+      listen: false,
+    ).showTitleBar = false;
   }
 
   void _enablePip() async {
@@ -459,15 +517,21 @@ class PlayerProvider extends ChangeNotifier {
     windowManager.setSize(Size(500, 300));
     windowManager.setResizable(false);
     windowManager.setAlignment(Alignment.bottomRight);
-    Provider.of<AppProvider>(AppWrapper.navKey.currentContext!, listen: false).showTitleBar = true;
+    Provider.of<AppProvider>(
+      AppWrapper.navKey.currentContext!,
+      listen: false,
+    ).showTitleBar = true;
   }
 
   double _speedBeforeBoost = 1;
 
   bool startSpeedUp({required bool locked}) {
-    if (_state.speedingUp || locked || !_state.playerState.isPlaying) return false;
+    if (_state.speedingUp || locked || !_state.playerState.isPlaying)
+      return false;
     _speedBeforeBoost = _state.speed;
-    final spedUp = (_state.speed * 2).clamp(2.0, playbackSpeeds.last).toDouble();
+    final spedUp = (_state.speed * 2)
+        .clamp(2.0, playbackSpeeds.last)
+        .toDouble();
     _state = _state.copyWith(speedingUp: true, speed: spedUp);
     _controller.setSpeed(spedUp);
     notifyListeners();
